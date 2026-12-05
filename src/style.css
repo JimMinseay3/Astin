@@ -1,14 +1,12 @@
 @import "tailwindcss";
 
 :root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  font-family: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   line-height: 1.5;
   font-weight: 400;
-
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
-
+  color-scheme: dark;
+  color: #e4e4e7;
+  background-color: #09090b;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -17,10 +15,10 @@
 
 body {
   margin: 0;
-  display: flex;
-  place-items: center;
   min-width: 320px;
   min-height: 100vh;
+  background-color: #09090b;
+  overflow: hidden;
 }
 
 #app {
@@ -29,9 +27,271 @@ body {
 }
 
 @theme {
-  --color-primary: #3b82f6;
-  --color-secondary: #64748b;
+  --color-primary: #2563eb;
+  --color-secondary: #71717a;
   --color-accent: #10b981;
-  --color-background: #0f172a;
-  --color-surface: #1e293b;
+  --color-background: #09090b;
+  --color-surface: #111113;
+}
+
+/* Flat minimal canvas (zero gradients) */
+.app-canvas {
+  background-color: #09090b;
+}
+
+/* Crisp 1px linear surface panel */
+.linear-panel {
+  background-color: #111113;
+  border: 1px solid #27272a;
+}
+
+.linear-subpanel {
+  background-color: #0c0c0e;
+  border: 1px solid #27272a;
+}
+
+/* Vue Transitions */
+.page-fade-enter-active,
+.page-fade-leave-active {
+  transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.page-fade-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.page-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.dropdown-pop-enter-active,
+.dropdown-pop-leave-active {
+  transition: opacity 140ms cubic-bezier(0.16, 1, 0.3, 1), transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: top center;
+}
+.dropdown-pop-enter-from,
+.dropdown-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.99);
+}
+
+.modal-backdrop-enter-active,
+.modal-backdrop-leave-active {
+  transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.modal-backdrop-enter-from,
+.modal-backdrop-leave-to {
+  opacity: 0;
+}
+.modal-backdrop-enter-active .modal-shell,
+.modal-backdrop-leave-active .modal-shell {
+  transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.modal-backdrop-enter-from .modal-shell,
+.modal-backdrop-leave-to .modal-shell {
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+}
+
+.tag-list-enter-active,
+.tag-list-leave-active {
+  transition: all 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.tag-list-enter-from,
+.tag-list-leave-to {
+  opacity: 0;
+  transform: scale(0.92);
+}
+.tag-list-move {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.toast-slide-enter-active,
+.toast-slide-leave-active {
+  transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.toast-slide-enter-from {
+  opacity: 0;
+  transform: translateX(20px);
+}
+.toast-slide-leave-to {
+  opacity: 0;
+  transform: translateX(20px);
+}
+.toast-slide-move {
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Minimal Scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #27272a;
+  border-radius: 3px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
+}
+
+/* =========================================================
+   Minimal Linear Light Theme (html.light) — Zero Gradients
+   ========================================================= */
+html.light {
+  color-scheme: light;
+  color: #18181b;
+  background-color: #f8f9fa;
+}
+
+html.light body,
+html.light .app-canvas {
+  background-color: #f8f9fa;
+  color: #18181b;
+}
+
+html.light header {
+  background-color: #ffffff !important;
+  border-color: #e4e4e7 !important;
+}
+
+html.light .linear-panel {
+  background-color: #ffffff;
+  border-color: #e4e4e7;
+}
+
+html.light .linear-subpanel {
+  background-color: #fafafa;
+  border-color: #e4e4e7;
+}
+
+/* Surface & Background remapping (excluding .quote-sheet-card) */
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).bg-\[\#111113\] {
+  background-color: #ffffff;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).bg-\[\#0c0c0e\] {
+  background-color: #f4f4f5;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).bg-\[\#09090b\] {
+  background-color: #ffffff;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).bg-zinc-900,
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).bg-zinc-900\/50,
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).bg-zinc-900\/60 {
+  background-color: #f4f4f5;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).bg-zinc-800 {
+  background-color: #e4e4e7;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).hover\:bg-zinc-900:hover,
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).hover\:bg-zinc-900\/60:hover {
+  background-color: #f4f4f5;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).hover\:bg-zinc-800:hover,
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).hover\:bg-zinc-800\/70:hover {
+  background-color: #e4e4e7;
+}
+
+/* High-contrast primary solid buttons & active pills flip cleanly */
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).bg-zinc-100 {
+  background-color: #18181b;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).hover\:bg-white:hover {
+  background-color: #27272a;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).text-zinc-950 {
+  color: #fafafa;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).border-zinc-100 {
+  border-color: #18181b;
+}
+
+/* Borders */
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).border-zinc-800,
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).border-zinc-800\/80,
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).divide-zinc-800 > :not(:first-child),
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).divide-zinc-800\/80 > :not(:first-child) {
+  border-color: #e4e4e7;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).border-zinc-700,
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).border-zinc-700\/80,
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).hover\:border-zinc-700:hover,
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).hover\:border-zinc-600:hover {
+  border-color: #d4d4d8;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).bg-zinc-800.w-px {
+  background-color: #e4e4e7;
+}
+
+/* Text Hierarchy */
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).text-zinc-100 {
+  color: #09090b;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).text-zinc-200 {
+  color: #18181b;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).text-zinc-300 {
+  color: #3f3f46;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).text-zinc-400 {
+  color: #52525b;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).text-zinc-500 {
+  color: #71717a;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).hover\:text-zinc-100:hover {
+  color: #09090b;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).hover\:text-zinc-200:hover {
+  color: #18181b;
+}
+
+/* Semantic accents in light mode for crisp readability */
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).text-emerald-400 {
+  color: #059669;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).bg-red-950\/60,
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).bg-red-950\/50 {
+  background-color: #fef2f2;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).border-red-900 {
+  border-color: #fecaca;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).text-red-400 {
+  color: #dc2626;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).bg-emerald-950\/60,
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).bg-emerald-950\/50 {
+  background-color: #ecfdf5;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).border-emerald-900 {
+  border-color: #a7f3d0;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).bg-amber-950\/40 {
+  background-color: #fffbeb;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).border-amber-900 {
+  border-color: #fde68a;
+}
+html.light :not(.quote-sheet-card):not(.quote-sheet-card *).text-amber-400 {
+  color: #d97706;
+}
+
+/* Auto Sync toggle knob in light mode */
+html.light .bg-zinc-200 {
+  background-color: #18181b;
+}
+html.light .bg-zinc-700 {
+  background-color: #d4d4d8;
+}
+
+/* Scrollbar in light mode */
+html.light .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #d4d4d8;
+}
+html.light .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #a1a1aa;
 }

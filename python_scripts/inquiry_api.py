@@ -2,6 +2,21 @@ import time
 import requests
 from utils import get_common_headers, get_timestamp
 
+SH_ETF_PREFIXES = ("50", "51", "52", "56", "58")
+SZ_ETF_PREFIXES = ("15", "16", "18")
+SZ_STOCK_PREFIXES = ("00", "30")
+
+
+def _resolve_security_exchange(code):
+    raw = (code or "").strip().upper().split(".")[0]
+    is_sz = raw.startswith(SZ_STOCK_PREFIXES) or raw.startswith(SZ_ETF_PREFIXES)
+    is_etf = raw.startswith(SH_ETF_PREFIXES) or raw.startswith(SZ_ETF_PREFIXES)
+    suffix = "SZ" if is_sz else "SH"
+    exchange_code = f"{suffix}.QFII"
+    security_type = "ETF" if is_etf else "STOCK"
+    return raw, suffix, exchange_code, security_type
+
+
 def build_inquiry_payload(params):
     """
     根据传入的参数构建完整的询价负载。
@@ -37,29 +52,30 @@ def build_inquiry_payload(params):
     for s in securities:
         code = s.get("securityCode")
         name = s.get("securityName")
+        raw_code, suffix, exchange_code, detected_type = _resolve_security_exchange(code)
         security_codes_payload.append({
             "id": str(int(time.time() * 1000000)), # 简单生成一个 ID
             "createTime": current_time_str,
             "lastModifyTime": current_time_str,
-            "securityCode": code,
+            "securityCode": raw_code,
             "securityName": name,
-            "exchangeCode": "SZ.QFII" if code.startswith("00") or code.startswith("30") else "SH.QFII",
+            "exchangeCode": s.get("exchangeCode") or exchange_code,
             "securityStatus": "NORMAL",
             "listingDate": 19910403,
             "endDate": 19910403,
             "buyVolumeUnit": 100,
             "sellVolumeUnit": 1,
-            "tickSize": 0.01,
+            "tickSize": 0.001 if detected_type == "ETF" else 0.01,
             "version": 2173,
-            "securityEngName": code,
-            "securityType": "STOCK",
-            "securityVariety": "A_MAIN_BOARD",
+            "securityEngName": raw_code,
+            "securityType": s.get("securityType") or detected_type,
+            "securityVariety": s.get("securityVariety") or ("ETF" if detected_type == "ETF" else "A_MAIN_BOARD"),
             "description": None,
             "extMargin": 1,
             "extHotSpot": 0,
             "extCirculationMarketCap": 210356933634.56,
             "securityCanUse": 1,
-            "securityCodeVo": f"{code}.SZ" if code.startswith("00") or code.startswith("30") else f"{code}.SH"
+            "securityCodeVo": f"{raw_code}.{suffix}"
         })
 
     return {

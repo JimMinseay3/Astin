@@ -35,5 +35,16 @@ export default defineConfig(async () => ({
       // 3. tell Vite to ignore watching `src-tauri`
       ignored: ["**/src-tauri/**"],
     },
+    proxy: {
+      "/adentrd-api": {
+        target: "https://cust.adentrd.com",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/adentrd-api/, ""),
+        headers: {
+          Origin: "https://cust.adentrd.com",
+          Referer: "https://cust.adentrd.com/login",
+        },
+      },
+    },
   },
 }));

@@ -9,7 +9,7 @@ def fetch_security_pool(input_query="", token=None):
         "requestId": timestamp,
         "requestNo": timestamp,
         "page": 1,
-        "pageSize": 10,
+        "pageSize": 50,
         "input": input_query
     }
     

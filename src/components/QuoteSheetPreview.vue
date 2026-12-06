@@ -78,66 +78,71 @@ const handleCopyImage = async () => {
       {{ actionError }}
     </p>
 
-    <!-- Visual Quote Sheet Card (1:1 synced with #203764 / #DDEBF7 Canvas PNG export) -->
+    <!-- Visual Quote Sheet Card (mirrors Canvas PNG export) -->
     <div
-      class="quote-sheet-card bg-white overflow-hidden border border-[#1a2a47] select-none relative"
+      class="quote-sheet-card bg-white rounded-xl overflow-hidden border border-slate-200 text-slate-900 select-none relative"
     >
-      <!-- Full-width Navy Header (#203764) -->
-      <div class="bg-[#203764] text-white px-4 py-3 flex flex-wrap items-baseline justify-between gap-2">
-        <div class="flex items-baseline gap-2">
-          <span class="text-lg font-bold tracking-tight">
-            {{ sheetData.securityName }}
-          </span>
-          <span class="text-lg font-bold font-mono">
-            {{ sheetData.fullCode }}
+      <!-- Top accent bar -->
+      <div class="h-1.5 bg-gradient-to-r from-blue-700 to-sky-500"></div>
+
+      <div class="p-6 space-y-5">
+        <!-- Header -->
+        <div
+          class="flex flex-wrap items-baseline justify-between gap-2 pb-3.5 border-b border-slate-200"
+        >
+          <div class="flex items-baseline gap-2.5">
+            <span class="text-lg font-bold tracking-tight text-slate-900">
+              {{ sheetData.securityName }}
+            </span>
+            <span class="text-lg font-bold font-mono text-slate-900">
+              {{ sheetData.fullCode }}
+            </span>
+          </div>
+          <span class="text-xs font-medium text-slate-500 tabular-nums">
+            报价时间：{{ sheetData.quoteDate }}
           </span>
         </div>
-        <span class="text-xs font-semibold tabular-nums">
-          报价时间：{{ sheetData.quoteDate }}
-        </span>
-      </div>
 
-      <!-- 3-Column Quote Grid with White Gaps -->
-      <div class="py-4 bg-white">
+        <!-- 3-Column Quote Grid -->
         <div
           v-if="sheetData.cards.length > 0"
-          class="grid grid-cols-3 gap-4"
+          class="grid grid-cols-3 gap-3.5"
         >
           <div
             v-for="(card, idx) in sheetData.cards"
             :key="idx"
-            class="flex flex-col overflow-hidden"
+            class="bg-slate-50 border border-slate-200/90 rounded-xl px-3 py-3.5 flex flex-col items-center text-center"
           >
-            <!-- Card Tenor Header (#203764) -->
-            <div class="bg-[#203764] text-white text-center py-2 text-base font-bold tracking-wide">
+            <span
+              class="inline-block px-3.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-xs font-bold mb-2.5"
+            >
               {{ card.tenor }}
-            </div>
-            <!-- Card Body (#DDEBF7) -->
-            <div class="bg-[#DDEBF7] px-2 py-4 flex flex-col items-center text-center">
-              <span class="text-2xl font-extrabold text-[#161616] tabular-nums leading-tight mb-3">
-                {{ card.rateText }}
-              </span>
-              <span class="text-xs font-bold text-[#333333] mb-1">
-                {{ card.structureText }}
-              </span>
-              <span class="text-xs font-semibold text-[#333333]">
-                {{ card.exerciseText }}
-              </span>
-            </div>
+            </span>
+            <span class="text-xl font-extrabold text-slate-900 tabular-nums leading-tight mb-1.5">
+              {{ card.rateText }}
+            </span>
+            <span class="text-xs font-semibold text-slate-700 mb-1">
+              {{ card.structureText }}
+            </span>
+            <span class="text-[11px] text-slate-500">
+              {{ card.exerciseText }}
+            </span>
           </div>
         </div>
         <div
           v-else
-          class="py-8 text-center bg-[#DDEBF7] text-xs font-semibold text-[#333333]"
+          class="py-8 text-center bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-400"
         >
           暂无有效报价项
         </div>
-      </div>
 
-      <!-- Footer Notes (#DDEBF7) -->
-      <div class="bg-[#DDEBF7] px-4 py-3.5 space-y-2 text-xs text-[#161616] font-bold">
-        <div v-for="(note, nIdx) in sheetData.notes" :key="nIdx">
-          {{ note }}
+        <!-- Footer Notes -->
+        <div
+          class="bg-slate-50 border border-slate-200/90 rounded-xl px-4 py-3 space-y-1 text-xs text-slate-600 font-medium"
+        >
+          <div v-for="(note, nIdx) in sheetData.notes" :key="nIdx">
+            {{ note }}
+          </div>
         </div>
       </div>
     </div>

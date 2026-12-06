@@ -5,6 +5,7 @@ from security_api import fetch_security_pool
 from inquiry_api import create_new_inquiry
 from history_api import fetch_quote_list
 from auth_api import fetch_captcha, do_login
+from market_api import fetch_market_meta
 
 # 初始化 UTF-8 设置
 setup_utf8()
@@ -57,6 +58,11 @@ if __name__ == "__main__":
 
     elif action == "captcha":
         result = fetch_captcha()
+        print(json.dumps(result, ensure_ascii=False))
+
+    elif action == "market_meta":
+        codes = sys.argv[2] if len(sys.argv) > 2 else ""
+        result = fetch_market_meta(codes)
         print(json.dumps(result, ensure_ascii=False))
 
     elif action == "login":

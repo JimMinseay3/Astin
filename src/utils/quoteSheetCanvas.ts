@@ -130,30 +130,52 @@ export function buildQuoteSheetData(item: any, options: BuildQuoteSheetOptions):
   };
 }
 
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
 export function renderQuoteSheetToCanvas(data: QuoteSheetData, scale = 2): HTMLCanvasElement {
-  const width = 600;
-  const outerPadX = 0;
-  const headerHeight = 52;
-  const sectionGap = 18;
+  const width = 680;
+  const paddingX = 36;
+  const paddingTop = 32;
+  const paddingBottom = 30;
+  const headerHeight = 56;
   const cols = 3;
-  const gapX = 18;
-  const gapY = 18;
-  const cardWidth = (width - outerPadX * 2 - gapX * (cols - 1)) / cols;
-  const cardHeaderHeight = 40;
-  const cardBodyHeight = 148;
-  const cardHeight = cardHeaderHeight + cardBodyHeight;
+  const gapX = 16;
+  const gapY = 16;
+  const cardWidth = (width - paddingX * 2 - gapX * (cols - 1)) / cols;
+  const cardHeight = 136;
 
   const rowCount = Math.max(1, Math.ceil(data.cards.length / cols));
   const gridHeight =
     data.cards.length > 0
       ? rowCount * cardHeight + (rowCount - 1) * gapY
-      : 100;
+      : 96;
 
-  const notesPaddingY = 18;
-  const noteLineHeight = 30;
-  const notesHeight = notesPaddingY * 2 + data.notes.length * noteLineHeight;
+  const notesTopGap = 24;
+  const notesBoxPaddingY = 16;
+  const noteLineHeight = 24;
+  const notesHeight = notesBoxPaddingY * 2 + data.notes.length * noteLineHeight;
 
-  const totalHeight = headerHeight + sectionGap + gridHeight + sectionGap + notesHeight;
+  const totalHeight =
+    paddingTop + headerHeight + 20 + gridHeight + notesTopGap + notesHeight + paddingBottom;
 
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width * scale);
@@ -169,40 +191,50 @@ export function renderQuoteSheetToCanvas(data: QuoteSheetData, scale = 2): HTMLC
   const fontFamily =
     '"Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif';
 
-  // Exact sampled palette from reference image
-  const NAVY = "#203764";
-  const ICE_BLUE = "#DDEBF7";
-  const WHITE = "#FFFFFF";
-  const TEXT_DARK = "#161616";
-  const TEXT_SUB = "#333333";
-
-  // White canvas background (gaps between blocks)
-  ctx.fillStyle = WHITE;
+  // Background
+  ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, width, totalHeight);
 
-  // Full-width Navy Header
-  ctx.fillStyle = NAVY;
-  ctx.fillRect(0, 0, width, headerHeight);
+  // Top accent bar
+  const topGrad = ctx.createLinearGradient(0, 0, width, 0);
+  topGrad.addColorStop(0, "#1d4ed8");
+  topGrad.addColorStop(1, "#0ea5e9");
+  ctx.fillStyle = topGrad;
+  ctx.fillRect(0, 0, width, 6);
 
-  ctx.fillStyle = WHITE;
+  // Header
+  const headerY = paddingTop;
+  ctx.fillStyle = "#0f172a";
   ctx.font = `700 22px ${fontFamily}`;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText(`${data.securityName}  ${data.fullCode}`, 14, headerHeight / 2);
+  ctx.fillText(`${data.securityName}  ${data.fullCode}`, paddingX, headerY + 20);
 
-  ctx.fillStyle = WHITE;
-  ctx.font = `600 14px ${fontFamily}`;
+  ctx.fillStyle = "#64748b";
+  ctx.font = `500 13px ${fontFamily}`;
   ctx.textAlign = "right";
-  ctx.fillText(`报价时间：${data.quoteDate}`, width - 14, headerHeight / 2);
+  ctx.fillText(`报价时间：${data.quoteDate}`, width - paddingX, headerY + 21);
 
-  // 3-Column Quote Grid
-  const gridStartY = headerHeight + sectionGap;
+  // Header divider
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(paddingX, headerY + headerHeight);
+  ctx.lineTo(width - paddingX, headerY + headerHeight);
+  ctx.stroke();
+
+  // Grid cards
+  const gridStartY = headerY + headerHeight + 20;
 
   if (data.cards.length === 0) {
-    ctx.fillStyle = ICE_BLUE;
-    ctx.fillRect(0, gridStartY, width, gridHeight);
-    ctx.fillStyle = TEXT_SUB;
-    ctx.font = `600 14px ${fontFamily}`;
+    drawRoundedRect(ctx, paddingX, gridStartY, width - paddingX * 2, gridHeight, 12);
+    ctx.fillStyle = "#f8fafc";
+    ctx.fill();
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.stroke();
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = `500 14px ${fontFamily}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("暂无有效报价项", width / 2, gridStartY + gridHeight / 2);
@@ -210,60 +242,63 @@ export function renderQuoteSheetToCanvas(data: QuoteSheetData, scale = 2): HTMLC
     data.cards.forEach((card, index) => {
       const col = index % cols;
       const row = Math.floor(index / cols);
-      const x = outerPadX + col * (cardWidth + gapX);
+      const x = paddingX + col * (cardWidth + gapX);
       const y = gridStartY + row * (cardHeight + gapY);
       const centerX = x + cardWidth / 2;
 
-      // Card Header (Navy)
-      ctx.fillStyle = NAVY;
-      ctx.fillRect(x, y, cardWidth, cardHeaderHeight);
+      // Card container
+      drawRoundedRect(ctx, x, y, cardWidth, cardHeight, 12);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fill();
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1;
+      ctx.stroke();
 
-      ctx.fillStyle = WHITE;
-      ctx.font = `700 19px ${fontFamily}`;
+      // Tenor pill
+      ctx.fillStyle = "#eff6ff";
+      drawRoundedRect(ctx, centerX - 28, y + 14, 56, 22, 11);
+      ctx.fill();
+
+      ctx.fillStyle = "#1d4ed8";
+      ctx.font = `700 13px ${fontFamily}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(card.tenor, centerX, y + cardHeaderHeight / 2);
+      ctx.fillText(card.tenor, centerX, y + 25);
 
-      // Card Body (Ice Blue)
-      const bodyY = y + cardHeaderHeight;
-      ctx.fillStyle = ICE_BLUE;
-      ctx.fillRect(x, bodyY, cardWidth, cardBodyHeight);
-
-      // Rate (Large Bold Black)
-      ctx.fillStyle = TEXT_DARK;
-      ctx.font = `800 32px ${fontFamily}`;
-      ctx.fillText(card.rateText, centerX, bodyY + 48);
+      // Rate (primary highlight)
+      ctx.fillStyle = "#0f172a";
+      ctx.font = `800 26px ${fontFamily}`;
+      ctx.fillText(card.rateText, centerX, y + 64);
 
       // Structure (e.g. 100% call)
-      ctx.fillStyle = TEXT_SUB;
-      ctx.font = `700 14px ${fontFamily}`;
-      ctx.fillText(card.structureText, centerX, bodyY + 98);
+      ctx.fillStyle = "#334155";
+      ctx.font = `600 13px ${fontFamily}`;
+      ctx.fillText(card.structureText, centerX, y + 95);
 
       // Fastest exercise
-      ctx.fillStyle = TEXT_SUB;
-      ctx.font = `600 13.5px ${fontFamily}`;
-      ctx.fillText(card.exerciseText, centerX, bodyY + 124);
+      ctx.fillStyle = "#64748b";
+      ctx.font = `500 11.5px ${fontFamily}`;
+      ctx.fillText(card.exerciseText, centerX, y + 117);
     });
   }
 
-  // Footer Notes Block (Full-width Ice Blue)
-  const notesY = gridStartY + gridHeight + sectionGap;
-  ctx.fillStyle = ICE_BLUE;
-  ctx.fillRect(0, notesY, width, notesHeight);
+  // Notes section
+  const notesY = gridStartY + gridHeight + notesTopGap;
+  drawRoundedRect(ctx, paddingX, notesY, width - paddingX * 2, notesHeight, 10);
+  ctx.fillStyle = "#f8fafc";
+  ctx.fill();
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.lineWidth = 1;
+  ctx.stroke();
 
-  ctx.fillStyle = TEXT_DARK;
-  ctx.font = `700 13px ${fontFamily}`;
+  ctx.fillStyle = "#475569";
+  ctx.font = `500 12.5px ${fontFamily}`;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   data.notes.forEach((note, idx) => {
-    const lineY = notesY + notesPaddingY + idx * noteLineHeight + noteLineHeight / 2;
-    ctx.fillText(note, 18, lineY);
+    const lineY = notesY + notesBoxPaddingY + idx * noteLineHeight + noteLineHeight / 2;
+    ctx.fillText(note, paddingX + 18, lineY);
   });
-
-  // Subtle 1px outer frame matching screenshot
-  ctx.strokeStyle = "#1a2a47";
-  ctx.lineWidth = 1;
-  ctx.strokeRect(0.5, 0.5, width - 1, totalHeight - 1);
 
   return canvas;
 }

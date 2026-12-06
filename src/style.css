@@ -295,3 +295,14 @@ html.light .custom-scrollbar::-webkit-scrollbar-thumb {
 html.light .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: #a1a1aa;
 }
+
+/* ASTIN SVG Logo flip in light mode */
+html.light svg[aria-label="ASTIN"] .fill-zinc-100 {
+  fill: #09090b;
+}
+html.light svg[aria-label="ASTIN"] .stroke-zinc-200 {
+  stroke: #18181b;
+}
+html.light svg[aria-label="ASTIN"] .fill-zinc-950 {
+  fill: #fafafa;
+}

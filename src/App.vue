@@ -30,6 +30,7 @@ import QuoteSheetPreview from "./components/QuoteSheetPreview.vue";
 import ExportDailyModal from "./components/ExportDailyModal.vue";
 import TradeOrderModal from "./components/TradeOrderModal.vue";
 import ToastContainer from "./components/ToastContainer.vue";
+import AstinLogo from "./components/AstinLogo.vue";
 import { useToast } from "./composables/useToast";
 import type { TradeOrderDirection } from "./utils/tradeOrder";
 import {
@@ -49,6 +50,7 @@ import {
   getSecurityMarketInfo,
   type EtfLimitTier,
 } from "./utils/securityCode";
+import { ensureDailyMarketLimits } from "./utils/marketLimitCache";
 
 const STORAGE_TOKEN_KEY = "astin_auth_token";
 const STORAGE_USER_KEY = "astin_auth_username";
@@ -333,6 +335,7 @@ const handleInputSearch = () => {
         if (pythonResult.success && Array.isArray(pythonResult.data)) {
           securityPool.value = pythonResult.data;
           showDropdown.value = true;
+          ensureDailyMarketLimits(pythonResult.data.map((item: any) => item.securityCode));
         } else {
           securityPool.value = [];
           showDropdown.value = true;
@@ -405,6 +408,7 @@ const fetchHistory = async (isAuto = false) => {
           history.value = remoteList;
           totalHistory.value = pythonResult.data.total || 0;
         }
+        ensureDailyMarketLimits(history.value.map((h: any) => h.securityCode));
       } else {
         const errorMsg = pythonResult?.msg || "API 返回失败";
         console.error("API Error:", errorMsg);
@@ -793,6 +797,7 @@ const loadDemoQuoteRecord = () => {
     expandedRows.value.push("demo-159915");
   }
   isDemoDataLoaded.value = true;
+  ensureDailyMarketLimits(demoItems.map((d) => d.securityCode));
 };
 
 const clearDemoQuoteRecord = () => {
@@ -836,12 +841,10 @@ const getGroupedInquiryItems = (inquiryItems: any[]) => {
         <div class="flex items-center gap-5 min-w-0">
           <!-- Brand -->
           <div class="flex items-center gap-2.5 shrink-0">
-            <div class="w-7 h-7 bg-zinc-100 text-zinc-950 rounded-md flex items-center justify-center">
-              <RefreshCw class="w-4 h-4 stroke-[2]" />
-            </div>
+            <AstinLogo :size="28" />
             <div class="flex items-center gap-2">
-              <h1 class="text-sm font-semibold tracking-tight text-zinc-100">Astin Inquiry</h1>
-              <span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800 font-mono">v0.2</span>
+              <h1 class="text-sm font-bold tracking-[0.12em] text-zinc-100">ASTIN</h1>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800 font-mono">v1.0.0</span>
             </div>
           </div>
 
@@ -935,7 +938,7 @@ const getGroupedInquiryItems = (inquiryItems: any[]) => {
               <div class="flex items-center justify-between pb-4 mb-5 border-b border-zinc-800">
                 <div class="flex items-center gap-2.5">
                   <User class="w-4 h-4 text-zinc-400" />
-                  <h3 class="text-sm font-semibold text-zinc-100">亚丁账号登录</h3>
+                  <h3 class="text-sm font-semibold text-zinc-100">登录</h3>
                 </div>
                 <button
                   v-if="!isTokenExpired"
@@ -1088,7 +1091,7 @@ const getGroupedInquiryItems = (inquiryItems: any[]) => {
                         <!-- Dropdown Preview -->
                         <Transition name="dropdown-pop">
                           <div v-if="showDropdown" class="absolute left-0 right-0 mt-1 bg-[#111113] border border-zinc-700 rounded-md shadow-xl z-50 overflow-hidden">
-                            <div v-if="securityPool.length > 0" class="max-h-60 overflow-y-auto custom-scrollbar divide-y divide-zinc-800/80">
+                            <div v-if="securityPool.length > 0" class="max-h-80 overflow-y-auto custom-scrollbar divide-y divide-zinc-800/80">
                               <div 
                                 v-for="item in securityPool" 
                                 :key="item.securityCode"

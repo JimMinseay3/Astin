@@ -13,8 +13,8 @@ def _resolve_security_exchange(code):
     is_etf = raw.startswith(SH_ETF_PREFIXES) or raw.startswith(SZ_ETF_PREFIXES)
     suffix = "SZ" if is_sz else "SH"
     exchange_code = f"{suffix}.QFII"
-    security_type = "ETF" if is_etf else "STOCK"
-    return raw, suffix, exchange_code, security_type
+    security_type = "EU" if is_etf else "STOCK"
+    return raw, suffix, exchange_code, security_type, is_etf
 
 
 def build_inquiry_payload(params):
@@ -52,7 +52,7 @@ def build_inquiry_payload(params):
     for s in securities:
         code = s.get("securityCode")
         name = s.get("securityName")
-        raw_code, suffix, exchange_code, detected_type = _resolve_security_exchange(code)
+        raw_code, suffix, exchange_code, detected_type, is_etf = _resolve_security_exchange(code)
         security_codes_payload.append({
             "id": str(int(time.time() * 1000000)), # 简单生成一个 ID
             "createTime": current_time_str,
@@ -65,11 +65,11 @@ def build_inquiry_payload(params):
             "endDate": 19910403,
             "buyVolumeUnit": 100,
             "sellVolumeUnit": 1,
-            "tickSize": 0.001 if detected_type == "ETF" else 0.01,
+            "tickSize": 0.001 if is_etf else 0.01,
             "version": 2173,
             "securityEngName": raw_code,
             "securityType": s.get("securityType") or detected_type,
-            "securityVariety": s.get("securityVariety") or ("ETF" if detected_type == "ETF" else "A_MAIN_BOARD"),
+            "securityVariety": s.get("securityVariety") if "securityVariety" in s else (None if is_etf else "A_MAIN_BOARD"),
             "description": None,
             "extMargin": 1,
             "extHotSpot": 0,

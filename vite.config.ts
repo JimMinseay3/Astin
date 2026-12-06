@@ -45,6 +45,14 @@ export default defineConfig(async () => ({
           Referer: "https://cust.adentrd.com/login",
         },
       },
+      "/qt-api": {
+        target: "https://qt.gtimg.cn",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/qt-api/, ""),
+        headers: {
+          Referer: "https://gu.qq.com/",
+        },
+      },
     },
   },
 }));

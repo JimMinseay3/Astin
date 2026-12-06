@@ -81,7 +81,7 @@ export async function apiFetchSecurityPool(query: string, token: string): Promis
         requestId: ts,
         requestNo: ts,
         page: 1,
-        pageSize: 10,
+        pageSize: 50,
         input: query,
       }),
     }
@@ -137,4 +137,89 @@ export async function apiCreateInquiry(payload: any, token: string): Promise<any
     success: false,
     error: "浏览器预览模式下暂不支持直接提交真实询价单，请在桌面端使用",
   };
+}
+
+function toTencentSymbol(code: string): string {
+  const raw = (code || "").trim().toUpperCase().split(".")[0];
+  if (!raw) return "";
+  if (/^(00|30|15|16|18)/.test(raw)) return `sz${raw}`;
+  if (/^(43|83|87|92)/.test(raw)) return `bj${raw}`;
+  return `sh${raw}`;
+}
+
+function classifyLimitTier(prevClose: number | null, limitUp: number | null): number | null {
+  if (!prevClose || !limitUp || prevClose <= 0) return null;
+  const pct = ((limitUp - prevClose) / prevClose) * 100;
+  if (pct >= 25) return 30;
+  if (pct >= 15) return 20;
+  if (pct >= 7) return 10;
+  if (pct > 0) return 5;
+  return null;
+}
+
+export interface MarketMetaItem {
+  code: string;
+  name?: string;
+  currentPrice: number | null;
+  prevClose: number | null;
+  limitUp: number | null;
+  limitDown: number | null;
+  limitTier: number | null;
+}
+
+export async function apiFetchMarketMeta(
+  codes: string[]
+): Promise<{ success: boolean; data: Record<string, MarketMetaItem>; error?: string }> {
+  const normalized = Array.from(
+    new Set(codes.map((c) => (c || "").trim().toUpperCase().split(".")[0]).filter(Boolean))
+  );
+  if (normalized.length === 0) {
+    return { success: true, data: {} };
+  }
+
+  if (isTauriRuntime()) {
+    return await invoke("fetch_market_meta", { codes: normalized.join(",") });
+  }
+
+  try {
+    const symbols = normalized.map(toTencentSymbol).filter(Boolean);
+    const res = await fetch(`/qt-api/q=${symbols.join(",")}`);
+    if (!res.ok) {
+      return { success: false, data: {}, error: `HTTP ${res.status}` };
+    }
+    const buf = await res.arrayBuffer();
+    const text = new TextDecoder("gbk").decode(buf);
+    const resultMap: Record<string, MarketMetaItem> = {};
+
+    for (const line of text.trim().split(/\r?\n/)) {
+      const idx = line.indexOf('="');
+      if (idx === -1 || !line.includes("~")) continue;
+      const body = line.slice(idx + 2).replace(/";?\s*$/, "");
+      const parts = body.split("~");
+      if (parts.length <= 48) continue;
+
+      const code = (parts[2] || "").trim();
+      const currentPrice = Number(parts[3]) > 0 ? Number(parts[3]) : null;
+      const prevClose = Number(parts[4]) > 0 ? Number(parts[4]) : null;
+      const limitUp = Number(parts[47]) > 0 ? Number(parts[47]) : null;
+      const limitDown = Number(parts[48]) > 0 ? Number(parts[48]) : null;
+      const limitTier = classifyLimitTier(prevClose, limitUp);
+
+      if (code) {
+        resultMap[code] = {
+          code,
+          name: (parts[1] || "").trim(),
+          currentPrice,
+          prevClose,
+          limitUp,
+          limitDown,
+          limitTier,
+        };
+      }
+    }
+
+    return { success: true, data: resultMap };
+  } catch (err: any) {
+    return { success: false, data: {}, error: err?.message || String(err) };
+  }
 }

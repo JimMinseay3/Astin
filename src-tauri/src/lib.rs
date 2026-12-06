@@ -185,6 +185,36 @@ async fn login_account(app: tauri::AppHandle, body: String) -> Result<serde_json
     Ok(result)
 }
 
+#[tauri::command]
+async fn fetch_market_meta(app: tauri::AppHandle, codes: String) -> Result<serde_json::Value, String> {
+    let sidecar = app.shell().sidecar("price_inquiry")
+        .map_err(|e| format!("无法创建 sidecar: {}", e))?;
+
+    let output = sidecar
+        .arg("market_meta")
+        .arg(&codes)
+        .output()
+        .await
+        .map_err(|e| format!("执行失败: {}", e))?;
+
+    if !output.status.success() {
+        let err = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("Python 脚本错误: {}", err));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let trimmed_stdout = stdout.trim();
+
+    if trimmed_stdout.is_empty() {
+        return Err("Python 脚本没有产生任何输出".to_string());
+    }
+
+    let result: serde_json::Value = serde_json::from_str(trimmed_stdout)
+        .map_err(|e| format!("解析输出失败: {}. 原始输出: [{}]", e, trimmed_stdout))?;
+
+    Ok(result)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -195,7 +225,8 @@ pub fn run() {
             create_inquiry,
             fetch_quote_list,
             fetch_captcha,
-            login_account
+            login_account,
+            fetch_market_meta
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

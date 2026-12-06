@@ -1,3 +1,5 @@
+import { getCachedEtfLimitTier } from "./marketLimitCache";
+
 export type ExchangeCode = "SH" | "SZ" | "BJ" | "";
 export type SecurityCategory = "ETF" | "STOCK" | "UNKNOWN";
 export type EtfLimitTier = 10 | 20;
@@ -113,11 +115,15 @@ export function isEtfCode(code: string): boolean {
 
 /**
  * 识别 ETF 涨跌幅档位（10cm / 20cm）；非 ETF 返回 null。
- * 优先级：上交所科创板 ETF(58xxxx) -> 已知 20cm 代码表 -> 名称关键词 -> 默认 10cm。
+ * 优先级：当日公开行情权威缓存 -> 上交所科创板 ETF(58xxxx) -> 已知 20cm 代码表 -> 名称关键词 -> 默认 10cm。
  */
 export function detectEtfLimitTier(code: string, name?: string): EtfLimitTier | null {
   if (!isEtfCode(code)) return null;
   const raw = normalizeRawCode(code);
+
+  // 0. 优先使用当日公开行情计算并缓存的权威涨跌幅档位（100% 精确）
+  const cachedTier = getCachedEtfLimitTier(raw);
+  if (cachedTier !== null) return cachedTier;
 
   // 1. 上交所 58xxxx 全部为科创板/双创 20cm ETF
   if (raw.startsWith("58")) return 20;
@@ -172,10 +178,8 @@ export function formatFullSecurityCode(code: string): string {
 
 /**
  * 获取敲出规则文案：
- * - ETF（10cm）: 連3個5%敲出
- * - ETF（20cm）: 連2個8%敲出
- * - 个股（创业板30/科创板68）: 連2板敲出
- * - 个股（沪深主板60/00等）: 連3板敲出
+ * - ETF（20cm）及个股（创业板30/科创板68）: 連2板敲出
+ * - ETF（10cm）及个股（沪深主板60/00等）: 連3板敲出
  */
 export function getKnockoutRule(
   code: string,
@@ -186,7 +190,7 @@ export function getKnockoutRule(
 
   if (isEtfCode(raw)) {
     const tier = etfLimitOverride ?? detectEtfLimitTier(raw, name) ?? 10;
-    return tier === 20 ? "連2個8%敲出" : "連3個5%敲出";
+    return tier === 20 ? "連2板敲出" : "連3板敲出";
   }
 
   if (raw.startsWith("30") || raw.startsWith("68")) {

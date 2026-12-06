@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#09090B" stroke="#27272A" stroke-width="2" />
+  <!-- Geometric precision letter A -->
+  <path
+    d="M32 14L49 49H42.2L38.3 40.6H28.8L31.4 35.2H35.8L32 27L21.8 49H15L32 14Z"
+    fill="#FAFAFA"
+  />
+</svg>

@@ -99,6 +99,17 @@ function normalizeRawCode(code: string): string {
   return String(code).trim().toUpperCase().split(".")[0];
 }
 
+export function isShIndexCode(code: string): boolean {
+  const raw = normalizeRawCode(code);
+  // 上证/中证指数代码常以 000xxxIDX 形式出现（如 000016IDX 上证50、000300IDX 沪深300、000905IDX 中证500、000852IDX 中证1000）
+  return raw.endsWith("IDX") && raw.startsWith("000");
+}
+
+export function isSzIndexCode(code: string): boolean {
+  const raw = normalizeRawCode(code);
+  return raw.startsWith("399");
+}
+
 export function isShEtfCode(code: string): boolean {
   const raw = normalizeRawCode(code);
   return SH_ETF_PREFIXES.some((p) => raw.startsWith(p));
@@ -146,11 +157,16 @@ export function detectEtfLimitTier(code: string, name?: string): EtfLimitTier | 
 export function getExchangeCode(code: string): ExchangeCode {
   if (!code) return "";
   const trimmed = String(code).trim().toUpperCase();
+  const raw = normalizeRawCode(trimmed);
+
+  // 优先纠正 000xxxIDX（上证50/沪深300/中证500/中证1000等）强制归属 SH，即使上游错带 .SZ
+  if (isShIndexCode(raw)) return "SH";
+  if (isSzIndexCode(raw)) return "SZ";
+
   if (trimmed.endsWith(".SH")) return "SH";
   if (trimmed.endsWith(".SZ")) return "SZ";
   if (trimmed.endsWith(".BJ")) return "BJ";
 
-  const raw = normalizeRawCode(trimmed);
   if (SH_STOCK_PREFIXES.some((p) => raw.startsWith(p)) || isShEtfCode(raw)) {
     return "SH";
   }
@@ -171,6 +187,9 @@ export function getExchangeSuffix(code: string): string {
 export function formatFullSecurityCode(code: string): string {
   if (!code) return "";
   const trimmed = String(code).trim().toUpperCase();
+  const raw = normalizeRawCode(trimmed);
+  if (isShIndexCode(raw)) return `${raw}.SH`;
+  if (isSzIndexCode(raw)) return `${raw}.SZ`;
   if (/\.(SH|SZ|BJ)$/.test(trimmed)) return trimmed;
   const suffix = getExchangeSuffix(trimmed);
   return suffix ? `${trimmed}${suffix}` : trimmed;

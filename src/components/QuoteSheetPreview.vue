@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import { Image as ImageIcon, Check, Copy } from "lucide-vue-next";
+import { computed, reactive, ref, watch } from "vue";
+import { FileEdit, Check, Copy, RotateCcw, Plus, X } from "lucide-vue-next";
 import {
   buildQuoteSheetData,
   copyQuoteSheetImage,
+  type QuoteSheetCard,
+  type QuoteSheetData,
 } from "../utils/quoteSheetCanvas";
 import type { EtfLimitTier } from "../utils/securityCode";
 
@@ -17,7 +19,7 @@ const props = defineProps<{
   currentPrice?: number | null;
 }>();
 
-const sheetData = computed(() =>
+const computedSheetData = computed(() =>
   buildQuoteSheetData(props.item, {
     markup: props.markup,
     tOneEnabled: props.tOneEnabled,
@@ -28,13 +30,88 @@ const sheetData = computed(() =>
   })
 );
 
+const editForm = reactive<{
+  securityName: string;
+  fullCode: string;
+  quoteDate: string;
+  cards: QuoteSheetCard[];
+  notesText: string;
+}>({
+  securityName: "",
+  fullCode: "",
+  quoteDate: "",
+  cards: [],
+  notesText: "",
+});
+
+const isDirty = ref(false);
+
+const syncFromSource = () => {
+  const src = computedSheetData.value;
+  editForm.securityName = src.securityName;
+  editForm.fullCode = src.fullCode;
+  editForm.quoteDate = src.quoteDate;
+  editForm.cards = src.cards.map((c) => ({ ...c }));
+  editForm.notesText = src.notes.join("\n");
+  isDirty.value = false;
+};
+
+// 当标的或全局加价变化时，自动同步最新数据
+watch(
+  computedSheetData,
+  () => {
+    syncFromSource();
+  },
+  { immediate: true, deep: true }
+);
+
+const markDirty = () => {
+  isDirty.value = true;
+};
+
+const addCard = () => {
+  editForm.cards.push({
+    tenor: "1M",
+    rateText: "0.00%",
+    structureText: "100% call",
+    exerciseText: "最快行权：T+5",
+  });
+  markDirty();
+};
+
+const removeCard = (idx: number) => {
+  editForm.cards.splice(idx, 1);
+  markDirty();
+};
+
+const buildFinalSheetData = (): QuoteSheetData => {
+  const notes = editForm.notesText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  return {
+    securityName: editForm.securityName.trim(),
+    fullCode: editForm.fullCode.trim(),
+    quoteDate: editForm.quoteDate.trim(),
+    cards: editForm.cards.map((c) => ({
+      tenor: c.tenor.trim(),
+      rateText: c.rateText.trim(),
+      structureText: c.structureText.trim(),
+      exerciseText: c.exerciseText.trim(),
+    })),
+    notes,
+    validity: computedSheetData.value.validity,
+  };
+};
+
 const imageCopied = ref(false);
 const actionError = ref("");
 
 const handleCopyImage = async () => {
   actionError.value = "";
   try {
-    await copyQuoteSheetImage(sheetData.value);
+    await copyQuoteSheetImage(buildFinalSheetData());
     imageCopied.value = true;
     setTimeout(() => {
       imageCopied.value = false;
@@ -53,12 +130,22 @@ const handleCopyImage = async () => {
     <!-- Action bar -->
     <div class="flex items-center justify-between gap-2">
       <div class="flex items-center gap-1.5 text-xs text-zinc-400">
-        <ImageIcon class="w-3.5 h-3.5 text-zinc-500" />
-        <span>实时报价单预览</span>
+        <FileEdit class="w-3.5 h-3.5 text-zinc-500" />
+        <span>报价单内容（可编辑，复制时生成图片）</span>
       </div>
       <div class="flex items-center gap-2">
-        <slot name="before-copy"></slot>
         <button
+          v-if="isDirty"
+          type="button"
+          @click.stop="syncFromSource"
+          class="flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-zinc-400 hover:text-zinc-100 bg-transparent hover:bg-zinc-800 border border-zinc-800 transition-colors"
+          title="恢复默认报价内容"
+        >
+          <RotateCcw class="w-3 h-3" />
+          <span>重置</span>
+        </button>
+        <button
+          type="button"
           @click.stop="handleCopyImage"
           class="flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-colors border"
           :class="
@@ -69,7 +156,7 @@ const handleCopyImage = async () => {
         >
           <Check v-if="imageCopied" class="w-3.5 h-3.5" />
           <Copy v-else class="w-3.5 h-3.5" />
-          <span>{{ imageCopied ? "已复制图片" : "复制图片" }}</span>
+          <span>{{ imageCopied ? "已生成并复制图片" : "复制图片" }}</span>
         </button>
       </div>
     </div>
@@ -78,72 +165,115 @@ const handleCopyImage = async () => {
       {{ actionError }}
     </p>
 
-    <!-- Visual Quote Sheet Card (mirrors Canvas PNG export) -->
-    <div
-      class="quote-sheet-card bg-white rounded-xl overflow-hidden border border-slate-200 text-slate-900 select-none relative"
-    >
-      <!-- Top accent bar -->
-      <div class="h-1.5 bg-gradient-to-r from-blue-700 to-sky-500"></div>
+    <!-- Editable Text-Form Quote Sheet -->
+    <div class="linear-panel rounded-lg p-4 space-y-4">
+      <!-- Editable Header Row -->
+      <div class="grid grid-cols-12 gap-2.5 pb-3.5 border-b border-zinc-800">
+        <div class="col-span-4 space-y-1">
+          <label class="text-[10px] text-zinc-500 block">标的名称</label>
+          <input
+            v-model="editForm.securityName"
+            @input="markDirty"
+            type="text"
+            class="w-full bg-[#09090b] border border-zinc-800 focus:border-zinc-500 rounded-md px-2.5 py-1.5 text-xs font-semibold text-zinc-100 focus:outline-none transition-colors"
+          />
+        </div>
+        <div class="col-span-4 space-y-1">
+          <label class="text-[10px] text-zinc-500 block">标的代码</label>
+          <input
+            v-model="editForm.fullCode"
+            @input="markDirty"
+            type="text"
+            class="w-full bg-[#09090b] border border-zinc-800 focus:border-zinc-500 rounded-md px-2.5 py-1.5 text-xs font-mono font-semibold text-zinc-100 focus:outline-none transition-colors"
+          />
+        </div>
+        <div class="col-span-4 space-y-1">
+          <label class="text-[10px] text-zinc-500 block">报价时间</label>
+          <input
+            v-model="editForm.quoteDate"
+            @input="markDirty"
+            type="text"
+            class="w-full bg-[#09090b] border border-zinc-800 focus:border-zinc-500 rounded-md px-2.5 py-1.5 text-xs font-mono text-zinc-300 focus:outline-none transition-colors"
+          />
+        </div>
+      </div>
 
-      <div class="p-6 space-y-5">
-        <!-- Header -->
-        <div
-          class="flex flex-wrap items-baseline justify-between gap-2 pb-3.5 border-b border-slate-200"
-        >
-          <div class="flex items-baseline gap-2.5">
-            <span class="text-lg font-bold tracking-tight text-slate-900">
-              {{ sheetData.securityName }}
-            </span>
-            <span class="text-lg font-bold font-mono text-slate-900">
-              {{ sheetData.fullCode }}
-            </span>
-          </div>
-          <span class="text-xs font-medium text-slate-500 tabular-nums">
-            报价时间：{{ sheetData.quoteDate }}
-          </span>
+      <!-- Editable 3-Column Quote Items Grid -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] text-zinc-500 uppercase tracking-wider font-medium">报价项明细</span>
+          <button
+            type="button"
+            @click.stop="addCard"
+            class="flex items-center gap-1 text-[11px] text-zinc-400 hover:text-zinc-100 transition-colors"
+          >
+            <Plus class="w-3 h-3" />
+            <span>新增一项</span>
+          </button>
         </div>
 
-        <!-- 3-Column Quote Grid -->
-        <div
-          v-if="sheetData.cards.length > 0"
-          class="grid grid-cols-3 gap-3.5"
-        >
+        <div v-if="editForm.cards.length > 0" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div
-            v-for="(card, idx) in sheetData.cards"
+            v-for="(card, idx) in editForm.cards"
             :key="idx"
-            class="bg-slate-50 border border-slate-200/90 rounded-xl px-3 py-3.5 flex flex-col items-center text-center"
+            class="relative bg-[#09090b] border border-zinc-800 rounded-md p-2.5 space-y-1.5 group"
           >
-            <span
-              class="inline-block px-3.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-xs font-bold mb-2.5"
+            <button
+              type="button"
+              @click.stop="removeCard(idx)"
+              class="absolute top-1.5 right-1.5 p-0.5 text-zinc-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
+              title="移除此报价项"
             >
-              {{ card.tenor }}
-            </span>
-            <span class="text-xl font-extrabold text-slate-900 tabular-nums leading-tight mb-1.5">
-              {{ card.rateText }}
-            </span>
-            <span class="text-xs font-semibold text-slate-700 mb-1">
-              {{ card.structureText }}
-            </span>
-            <span class="text-[11px] text-slate-500">
-              {{ card.exerciseText }}
-            </span>
+              <X class="w-3 h-3" />
+            </button>
+
+            <input
+              v-model="card.tenor"
+              @input="markDirty"
+              type="text"
+              placeholder="期限"
+              class="w-16 mx-auto block text-center bg-zinc-900 border border-zinc-800 focus:border-zinc-500 rounded px-1.5 py-0.5 text-[11px] font-mono font-semibold text-zinc-200 focus:outline-none"
+            />
+            <input
+              v-model="card.rateText"
+              @input="markDirty"
+              type="text"
+              placeholder="费率"
+              class="w-full text-center bg-transparent border border-transparent hover:border-zinc-800 focus:border-zinc-500 rounded px-1 py-0.5 text-base font-mono font-bold text-emerald-400 tabular-nums focus:outline-none"
+            />
+            <input
+              v-model="card.structureText"
+              @input="markDirty"
+              type="text"
+              placeholder="结构"
+              class="w-full text-center bg-transparent border border-transparent hover:border-zinc-800 focus:border-zinc-500 rounded px-1 py-0.5 text-xs text-zinc-300 focus:outline-none"
+            />
+            <input
+              v-model="card.exerciseText"
+              @input="markDirty"
+              type="text"
+              placeholder="最快行权"
+              class="w-full text-center bg-transparent border border-transparent hover:border-zinc-800 focus:border-zinc-500 rounded px-1 py-0.5 text-[11px] text-zinc-500 focus:outline-none"
+            />
           </div>
         </div>
         <div
           v-else
-          class="py-8 text-center bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-400"
+          class="py-6 text-center bg-[#09090b] rounded-md border border-zinc-800 text-xs text-zinc-500"
         >
-          暂无有效报价项
+          暂无报价项，可点击右上角「新增一项」
         </div>
+      </div>
 
-        <!-- Footer Notes -->
-        <div
-          class="bg-slate-50 border border-slate-200/90 rounded-xl px-4 py-3 space-y-1 text-xs text-slate-600 font-medium"
-        >
-          <div v-for="(note, nIdx) in sheetData.notes" :key="nIdx">
-            {{ note }}
-          </div>
-        </div>
+      <!-- Editable Notes Textarea -->
+      <div class="space-y-1">
+        <label class="text-[10px] text-zinc-500 block">底部说明（每行一条）</label>
+        <textarea
+          v-model="editForm.notesText"
+          @input="markDirty"
+          rows="3"
+          class="w-full bg-[#09090b] border border-zinc-800 focus:border-zinc-500 rounded-md px-3 py-2 text-xs text-zinc-300 leading-relaxed focus:outline-none resize-none transition-colors"
+        ></textarea>
       </div>
     </div>
   </div>

@@ -41,6 +41,68 @@ export function getTodayCompactDate(): string {
   return `${y}${m}${d}`;
 }
 
+/**
+ * Calculate expiry date (YYYYMMDD) from start date (YYYYMMDD) and tenor (e.g. 2W, 1M, 2M, 3M, 6M, M1, W2).
+ */
+export function calculateExpiryDate(startDateCompact: string, tenor: string): string {
+  const cleanStart = String(startDateCompact || "").replace(/[^0-9]/g, "");
+  if (cleanStart.length !== 8) return "";
+
+  const year = Number(cleanStart.slice(0, 4));
+  const month = Number(cleanStart.slice(4, 6));
+  const day = Number(cleanStart.slice(6, 8));
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return "";
+  if (month < 1 || month > 12 || day < 1 || day > 31) return "";
+
+  const t = String(tenor || "").trim().toUpperCase();
+  if (!t) return "";
+
+  // Match formats like 2W / W2 / 1M / M1 / 12M / M12 / 1Y / 14D
+  const match = t.match(/^(\d+)\s*([WMYD])$/) || t.match(/^([WMYD])\s*(\d+)$/);
+  if (!match) return "";
+
+  let amount: number;
+  let unit: string;
+  if (/^\d+$/.test(match[1])) {
+    amount = Number(match[1]);
+    unit = match[2];
+  } else {
+    unit = match[1];
+    amount = Number(match[2]);
+  }
+  if (!Number.isFinite(amount) || amount <= 0) return "";
+
+  const formatYMD = (d: Date) => {
+    const yy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${yy}${mm}${dd}`;
+  };
+
+  if (unit === "D") {
+    const target = new Date(year, month - 1, day + amount);
+    return formatYMD(target);
+  }
+
+  if (unit === "W") {
+    const target = new Date(year, month - 1, day + amount * 7);
+    return formatYMD(target);
+  }
+
+  if (unit === "M" || unit === "Y") {
+    const totalMonths = unit === "Y" ? amount * 12 : amount;
+    const rawMonthIndex = month - 1 + totalMonths;
+    const targetYear = year + Math.floor(rawMonthIndex / 12);
+    const targetMonthIndex = ((rawMonthIndex % 12) + 12) % 12;
+    const lastDayOfTargetMonth = new Date(targetYear, targetMonthIndex + 1, 0).getDate();
+    const clampedDay = Math.min(day, lastDayOfTargetMonth);
+    const target = new Date(targetYear, targetMonthIndex, clampedDay);
+    return formatYMD(target);
+  }
+
+  return "";
+}
+
 export function formatOptionTypeNoSpace(structureName?: string): string {
   if (!structureName) return "";
   const num = structureName.replace(/[^0-9.]/g, "");
@@ -125,7 +187,9 @@ export function buildTradeOrderFormFromInquiry(params: {
       : "";
 
   const startDate = formatCompactDate(record?.createTime) || getTodayCompactDate();
-  const expiryDate = formatCompactDate(bestQuote?.refExpDate);
+  const tenor = targetInquiry ? formatTenor(targetInquiry.dateLimit || "") : "";
+  const expiryDate =
+    formatCompactDate(bestQuote?.refExpDate) || calculateExpiryDate(startDate, tenor);
   const fastestExercise = inferFastestExercise(
     record?.createTime,
     bestQuote?.earliestExerciseDate,
@@ -136,7 +200,7 @@ export function buildTradeOrderFormFromInquiry(params: {
     direction,
     securityName: record?.securityName || "",
     securityCode: fullCode,
-    tenor: targetInquiry ? formatTenor(targetInquiry.dateLimit || "") : "",
+    tenor,
     optionType: targetInquiry
       ? formatOptionTypeNoSpace(targetInquiry.structureName)
       : "100%call",
@@ -157,6 +221,15 @@ export function formatTradeOrderText(form: TradeOrderForm): string {
     return trimmed.endsWith("%") ? trimmed : `${trimmed}%`;
   };
 
+  const ensureWan = (val: string) => {
+    const trimmed = val.trim();
+    if (!trimmed) return "";
+    if (trimmed.endsWith("万") || trimmed.endsWith("亿") || trimmed.endsWith("元")) {
+      return trimmed;
+    }
+    return `${trimmed}万`;
+  };
+
   if (form.direction === "open") {
     return [
       "开仓指令",
@@ -166,7 +239,7 @@ export function formatTradeOrderText(form: TradeOrderForm): string {
       `期权类型: ${form.optionType.trim()}`,
       "交易方向: 开仓",
       `期权费率: ${ensurePercent(form.feeRate)}`,
-      `名义本金规模: ${form.notionalScale.trim()}`,
+      `名义本金规模: ${ensureWan(form.notionalScale)}`,
       `起始日: ${form.startDate.trim()}`,
       `到期日: ${form.expiryDate.trim()}`,
       `最快行权日: ${form.fastestExercise.trim()}`,
@@ -183,7 +256,7 @@ export function formatTradeOrderText(form: TradeOrderForm): string {
     `期权类型: ${form.optionType.trim()}`,
     "交易方向: 平仓",
     `期权费率: ${ensurePercent(form.feeRate)}`,
-    `名义本金规模: ${form.notionalScale.trim()}`,
+    `名义本金规模: ${ensureWan(form.notionalScale)}`,
     `起始日: ${form.startDate.trim()}`,
     `期初价: ${form.initialPrice.trim()}`,
     `平仓指令: ${form.orderInstruction.trim()}`,

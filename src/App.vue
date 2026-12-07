@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted } from "vue";
+import { ref, reactive, computed, watch, onMounted, onUnmounted } from "vue";
 import { 
   Home,
   LayoutDashboard, 
@@ -31,6 +31,7 @@ import ExportDailyModal from "./components/ExportDailyModal.vue";
 import TradeOrderModal from "./components/TradeOrderModal.vue";
 import ToastContainer from "./components/ToastContainer.vue";
 import AstinLogo from "./components/AstinLogo.vue";
+import WindowControls from "./components/WindowControls.vue";
 import { useToast } from "./composables/useToast";
 import type { TradeOrderDirection } from "./utils/tradeOrder";
 import {
@@ -55,6 +56,7 @@ import { ensureDailyMarketLimits } from "./utils/marketLimitCache";
 const STORAGE_TOKEN_KEY = "astin_auth_token";
 const STORAGE_USER_KEY = "astin_auth_username";
 const STORAGE_THEME_KEY = "astin_theme";
+const STORAGE_GLOBAL_MARKUP_KEY = "astin_global_markup";
 
 const toast = useToast();
 
@@ -594,7 +596,20 @@ const getBestQuote = (quoteItems: any[]) => {
   return quoteItems.find((q: any) => q.price === minPrice);
 };
 
-const markupValues = ref<Record<string, number | null>>({});
+const loadStoredGlobalMarkup = (): number | null => {
+  const raw = localStorage.getItem(STORAGE_GLOBAL_MARKUP_KEY);
+  if (raw === null || raw === "") return 0;
+  const num = Number(raw);
+  return Number.isFinite(num) ? num : 0;
+};
+const globalMarkup = ref<number | null>(loadStoredGlobalMarkup());
+watch(globalMarkup, (val) => {
+  if (typeof val === "number" && Number.isFinite(val)) {
+    localStorage.setItem(STORAGE_GLOBAL_MARKUP_KEY, String(val));
+  } else {
+    localStorage.setItem(STORAGE_GLOBAL_MARKUP_KEY, "0");
+  }
+});
 const tOneEnabled = ref<Record<string, boolean>>({});
 const dividendAdjustEnabled = ref<Record<string, boolean>>({});
 const etfLimitOverrides = ref<Record<string, EtfLimitTier | null>>({});
@@ -790,9 +805,6 @@ const loadDemoQuoteRecord = () => {
     ...history.value.filter((h) => !DEMO_IDS.includes(String(h.optInquiryBuyerId))),
   ];
   totalHistory.value = history.value.length;
-  for (const id of DEMO_IDS) {
-    markupValues.value[id] = 0;
-  }
   if (!expandedRows.value.includes("demo-159915")) {
     expandedRows.value.push("demo-159915");
   }
@@ -807,9 +819,9 @@ const clearDemoQuoteRecord = () => {
   isDemoDataLoaded.value = false;
 };
 
-const getMarkup = (id: string) => {
-  const val = markupValues.value[id];
-  if (typeof val === 'number' && !isNaN(val)) {
+const getMarkup = (_id?: string) => {
+  const val = globalMarkup.value;
+  if (typeof val === "number" && !isNaN(val)) {
     return val;
   }
   return 0;
@@ -834,17 +846,20 @@ const getGroupedInquiryItems = (inquiryItems: any[]) => {
 
 <template>
   <div class="flex flex-col h-screen app-canvas text-zinc-200 overflow-hidden font-sans selection:bg-zinc-700 selection:text-white">
-    <!-- Top Horizontal Navigation Bar (Full Width, Flat Linear) -->
-    <header class="h-14 w-full bg-[#111113] border-b border-zinc-800 z-20 shrink-0 px-6">
-      <div class="w-full h-full flex items-center justify-between gap-4">
+    <!-- Top Horizontal Navigation Bar & Integrated Custom Window Titlebar -->
+    <header
+      data-tauri-drag-region
+      class="h-12 w-full bg-[#111113] border-b border-zinc-800 z-20 shrink-0 pl-5 pr-0 select-none"
+    >
+      <div data-tauri-drag-region class="w-full h-full flex items-center justify-between gap-3">
         <!-- Left: Brand + Primary Horizontal Nav -->
-        <div class="flex items-center gap-5 min-w-0">
+        <div data-tauri-drag-region class="flex items-center gap-4 min-w-0">
           <!-- Brand -->
-          <div class="flex items-center gap-2.5 shrink-0">
-            <AstinLogo :size="28" />
-            <div class="flex items-center gap-2">
-              <h1 class="text-sm font-bold tracking-[0.12em] text-zinc-100">ASTIN</h1>
-              <span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800 font-mono">v1.0.0</span>
+          <div data-tauri-drag-region class="flex items-center gap-2.5 shrink-0">
+            <AstinLogo :size="24" />
+            <div data-tauri-drag-region class="flex items-center gap-2">
+              <h1 data-tauri-drag-region class="text-sm font-bold tracking-[0.12em] text-zinc-100">ASTIN</h1>
+              <span data-tauri-drag-region class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800 font-mono">v1.1.0</span>
             </div>
           </div>
 
@@ -881,48 +896,56 @@ const getGroupedInquiryItems = (inquiryItems: any[]) => {
           </nav>
         </div>
 
-        <!-- Right: Quick Tools + Connection Status -->
-        <div class="flex items-center gap-2 shrink-0">
-          <button
-            @click="openTradeOrderModal('open', null, null, '')"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-transparent hover:bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-zinc-100 text-xs font-medium whitespace-nowrap transition-colors"
-          >
-            <FileCheck2 class="w-3.5 h-3.5 text-zinc-400" />
-            <span>开平仓指令</span>
-          </button>
-          <button
-            @click="showExportModal = true"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-transparent hover:bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-zinc-100 text-xs font-medium whitespace-nowrap transition-colors"
-          >
-            <FileSpreadsheet class="w-3.5 h-3.5 text-zinc-400" />
-            <span>导出每日记录</span>
-          </button>
+        <!-- Center Drag Spacer -->
+        <div data-tauri-drag-region class="flex-1 h-full min-w-[24px]"></div>
 
-          <div class="h-4 w-px bg-zinc-800 mx-1 hidden md:block"></div>
+        <!-- Right: Quick Tools + Connection Status + Window Controls -->
+        <div class="flex items-center h-full shrink-0">
+          <div class="flex items-center gap-2 pr-2">
+            <button
+              @click="openTradeOrderModal('open', null, null, '')"
+              class="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-transparent hover:bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-zinc-100 text-xs font-medium whitespace-nowrap transition-colors"
+            >
+              <FileCheck2 class="w-3.5 h-3.5 text-zinc-400" />
+              <span>开平仓指令</span>
+            </button>
+            <button
+              @click="showExportModal = true"
+              class="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-transparent hover:bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-zinc-100 text-xs font-medium whitespace-nowrap transition-colors"
+            >
+              <FileSpreadsheet class="w-3.5 h-3.5 text-zinc-400" />
+              <span>导出每日记录</span>
+            </button>
 
-          <!-- Theme Toggle Button (Dark / Light) -->
-          <button
-            @click="toggleTheme"
-            class="p-1.5 rounded-md bg-transparent hover:bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-400 hover:text-zinc-100 transition-colors"
-            :title="theme === 'dark' ? '切换为亮色模式' : '切换为暗色模式'"
-          >
-            <Sun v-if="theme === 'dark'" class="w-4 h-4" />
-            <Moon v-else class="w-4 h-4" />
-          </button>
+            <div class="h-4 w-px bg-zinc-800 mx-0.5 hidden md:block"></div>
 
-          <!-- Account Status Pill -->
-          <button
-            @click="currentTab = 'home'"
-            class="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 transition-colors"
-          >
-            <span
-              class="w-2 h-2 rounded-full shrink-0"
-              :class="!isTokenExpired ? 'bg-emerald-500' : 'bg-amber-500'"
-            ></span>
-            <span class="text-xs font-medium text-zinc-200 max-w-[110px] truncate hidden sm:inline">
-              {{ !isTokenExpired ? (loggedInUsername || '已登录') : '未登录' }}
-            </span>
-          </button>
+            <!-- Theme Toggle Button (Dark / Light) -->
+            <button
+              @click="toggleTheme"
+              class="p-1.5 rounded-md bg-transparent hover:bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-400 hover:text-zinc-100 transition-colors"
+              :title="theme === 'dark' ? '切换为亮色模式' : '切换为暗色模式'"
+            >
+              <Sun v-if="theme === 'dark'" class="w-4 h-4" />
+              <Moon v-else class="w-4 h-4" />
+            </button>
+
+            <!-- Account Status Pill -->
+            <button
+              @click="currentTab = 'home'"
+              class="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 transition-colors"
+            >
+              <span
+                class="w-2 h-2 rounded-full shrink-0"
+                :class="!isTokenExpired ? 'bg-emerald-500' : 'bg-amber-500'"
+              ></span>
+              <span class="text-xs font-medium text-zinc-200 max-w-[110px] truncate hidden sm:inline">
+                {{ !isTokenExpired ? (loggedInUsername || '已登录') : '未登录' }}
+              </span>
+            </button>
+          </div>
+
+          <!-- Custom Native Window Controls -->
+          <WindowControls />
         </div>
       </div>
     </header>
@@ -1316,6 +1339,23 @@ const getGroupedInquiryItems = (inquiryItems: any[]) => {
               </h3>
               
               <div class="flex flex-wrap items-center gap-2.5">
+                <!-- Global Markup Control -->
+                <div
+                  class="flex items-center bg-[#111113] border border-zinc-800 rounded-md px-2.5 py-1.5 shrink-0"
+                  title="全局加价（应用于所有报价单预览与导出）"
+                >
+                  <span class="text-[11px] font-medium text-zinc-400 mr-1.5 whitespace-nowrap">全局加价</span>
+                  <span class="text-[11px] font-mono text-zinc-500 mr-0.5">+</span>
+                  <input
+                    v-model.number="globalMarkup"
+                    type="number"
+                    step="0.1"
+                    placeholder="0.0"
+                    class="w-11 bg-transparent border-none outline-none text-xs font-mono font-semibold text-zinc-100 text-center tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  />
+                  <span class="text-[11px] font-mono text-zinc-500 ml-0.5">%</span>
+                </div>
+
                 <!-- Demo Quote Sheet Preview Toggle -->
                 <button
                   v-if="!isDemoDataLoaded"
@@ -1525,7 +1565,7 @@ const getGroupedInquiryItems = (inquiryItems: any[]) => {
                             </div>
                           </div>
 
-                          <!-- Quote Sheet Image Preview Only (Right: 6/12 width) -->
+                          <!-- Editable Quote Sheet Preview (Right: 6/12 width) -->
                           <div class="lg:col-span-6">
                             <QuoteSheetPreview
                               :item="item"
@@ -1535,21 +1575,7 @@ const getGroupedInquiryItems = (inquiryItems: any[]) => {
                               :etf-limit-override="etfLimitOverrides[getRowId(item, index)] ?? null"
                               :ref-price="getPriceInfo(item, getRowId(item, index)).refPrice"
                               :current-price="getPriceInfo(item, getRowId(item, index)).currentPrice"
-                            >
-                              <template #before-copy>
-                                <div class="flex items-center bg-[#09090b] border border-zinc-800 rounded-md px-2 py-1">
-                                  <span class="text-[10px] font-medium text-zinc-500 mr-1">+【</span>
-                                  <input 
-                                    v-model.number="markupValues[getRowId(item, index)]" 
-                                    type="number" 
-                                    step="0.1"
-                                    placeholder="0.0"
-                                    class="w-10 bg-transparent border-none outline-none text-xs font-mono font-semibold text-zinc-100 text-center tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                  >
-                                  <span class="text-[10px] font-medium text-zinc-500 ml-1">】%</span>
-                                </div>
-                              </template>
-                            </QuoteSheetPreview>
+                            />
                           </div>
                         </div>
                       </td>
@@ -1604,8 +1630,10 @@ const getGroupedInquiryItems = (inquiryItems: any[]) => {
       :initial-direction="tradeOrderDirection"
       :record="tradeOrderRecord"
       :inquiry="tradeOrderInquiry"
-      :markup="tradeOrderRowId ? getMarkup(tradeOrderRowId) : 0"
+      :markup="getMarkup(tradeOrderRowId)"
       :t-one-enabled="tradeOrderRowId ? Boolean(tOneEnabled[tradeOrderRowId]) : false"
+      :history-records="history"
+      :token="token"
       @close="showTradeOrderModal = false"
     />
 

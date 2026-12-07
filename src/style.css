@@ -306,3 +306,9 @@ html.light svg[aria-label="ASTIN"] .stroke-zinc-200 {
 html.light svg[aria-label="ASTIN"] .fill-zinc-950 {
   fill: #fafafa;
 }
+
+/* Custom Window Close button stays native red on hover in light mode */
+html.light .window-ctrl-close:hover {
+  background-color: #e81123 !important;
+  color: #ffffff !important;
+}

@@ -62,6 +62,31 @@ export async function apiLoginAccount(payload: {
   return { success: res.ok, data, status_code: res.status };
 }
 
+export async function apiFetchQuoteInfo(token: string): Promise<any> {
+  if (isTauriRuntime()) {
+    return await invoke("fetch_quote_info", { token });
+  }
+  const ts = Date.now();
+  const res = await fetch(
+    `/adentrd-api/trs-cust-gateway/trs-option-core/quote-order/info`,
+    {
+      method: "POST",
+      headers: {
+        Accept: "application/json, text/plain, */*",
+        Authorization: getAuthHeader(token),
+        "Content-Type": "application/json;charset=UTF-8",
+        "User-Language": "CN",
+      },
+      body: JSON.stringify({
+        requestId: ts,
+        requestNo: ts,
+      }),
+    }
+  );
+  const data = await res.json();
+  return { success: res.ok, data, status_code: res.status };
+}
+
 export async function apiFetchSecurityPool(query: string, token: string): Promise<any> {
   if (isTauriRuntime()) {
     return await invoke("fetch_price", { query, token });

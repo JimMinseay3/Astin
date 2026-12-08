@@ -1,7 +1,7 @@
 import sys
 import json
 from utils import setup_utf8
-from security_api import fetch_security_pool
+from security_api import fetch_security_pool, fetch_quote_info
 from inquiry_api import create_new_inquiry
 from history_api import fetch_quote_list
 from auth_api import fetch_captcha, do_login
@@ -54,6 +54,11 @@ if __name__ == "__main__":
         security_code = sys.argv[4] if len(sys.argv) > 4 else ""
         token = sys.argv[5] if len(sys.argv) > 5 else None
         result = fetch_quote_list(page, page_size, security_code, token)
+        print(json.dumps(result, ensure_ascii=False))
+
+    elif action == "info":
+        token = sys.argv[2] if len(sys.argv) > 2 else None
+        result = fetch_quote_info(token)
         print(json.dumps(result, ensure_ascii=False))
 
     elif action == "captcha":

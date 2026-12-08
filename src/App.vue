@@ -39,6 +39,7 @@ import {
   apiLoginAccount,
   apiFetchSecurityPool,
   apiFetchQuoteList,
+  apiFetchQuoteInfo,
   apiCreateInquiry,
 } from "./utils/apiBridge";
 import {
@@ -57,6 +58,7 @@ const STORAGE_TOKEN_KEY = "astin_auth_token";
 const STORAGE_USER_KEY = "astin_auth_username";
 const STORAGE_THEME_KEY = "astin_theme";
 const STORAGE_GLOBAL_MARKUP_KEY = "astin_global_markup";
+const STORAGE_STRUCTURES_KEY = "astin_adentrd_structures_v1";
 
 const toast = useToast();
 
@@ -169,7 +171,7 @@ const handleAccountLogin = async () => {
         loginForm.password = "";
         loginForm.code = "";
         loginSuccessMsg.value = "登录成功，已自动同步认证凭证";
-        await fetchHistory();
+        await Promise.all([fetchHistory(), fetchStructureDict()]);
       } else {
         loginError.value = apiRes.msg || apiRes.message || "登录失败，请检查账号、密码或验证码";
         loginForm.code = "";
@@ -273,11 +275,132 @@ const specialOptions = [
   { label: 'T+1可行权', value: 'tOneExecute' },
   { label: '分红调整期初价', value: 'dividendAdjust' }
 ];
-const structureRows = [
-  ['S70', 'S80', 'S90', 'S95'],
-  ['S100'],
-  ['S103', 'S105', 'S110', 'S120']
+interface StructureOption {
+  code: string;
+  name: string;
+}
+
+const DEFAULT_STRUCTURES: StructureOption[] = [
+  { code: "S100", name: "100%call" },
+  { code: "S103", name: "103%call" },
+  { code: "S105", name: "105%call" },
+  { code: "S110", name: "110%call" },
+  { code: "S120", name: "120%call" },
+  { code: "S95", name: "95%call" },
+  { code: "S90", name: "90%call" },
+  { code: "S80", name: "80%call" },
+  { code: "S70", name: "70%call" },
+  { code: "D8080", name: "8080" },
+  { code: "D8090", name: "8090" },
+  { code: "D9090", name: "9090" },
+  { code: "D9080", name: "9080" },
+  { code: "D9070", name: "9070" },
 ];
+
+const loadCachedStructures = (): StructureOption[] => {
+  try {
+    const raw = localStorage.getItem(STORAGE_STRUCTURES_KEY);
+    if (!raw) return DEFAULT_STRUCTURES;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed.filter((x) => x && typeof x.code === "string" && typeof x.name === "string");
+    }
+  } catch {
+    // fallback
+  }
+  return DEFAULT_STRUCTURES;
+};
+
+const availableStructures = ref<StructureOption[]>(loadCachedStructures());
+const structureQuery = ref("");
+const showStructureDropdown = ref(false);
+const structureBoxRef = ref<HTMLElement | null>(null);
+
+const structureNameMap = computed(() => {
+  const m = new Map<string, string>();
+  for (const s of availableStructures.value) {
+    m.set(s.code, s.name);
+  }
+  return m;
+});
+
+const getStructureDisplayName = (code: string) => {
+  return structureNameMap.value.get(code) || code;
+};
+
+const filteredStructures = computed(() => {
+  const q = structureQuery.value.trim().toLowerCase();
+  if (!q) return availableStructures.value;
+  return availableStructures.value.filter(
+    (s) => s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q)
+  );
+});
+
+const QUICK_STRUCTURE_LABELS = [
+  "100%call",
+  "103%call",
+  "105%call",
+  "110%call",
+  "95%call",
+  "90%call",
+  "80%call",
+  "8080",
+  "8090",
+  "9090",
+  "9080",
+  "9070",
+];
+
+const quickStructureOptions = computed<StructureOption[]>(() => {
+  const list: StructureOption[] = [];
+  const used = new Set<string>();
+  for (const label of QUICK_STRUCTURE_LABELS) {
+    const found = availableStructures.value.find(
+      (s) =>
+        s.name.toLowerCase() === label.toLowerCase() ||
+        s.name.toLowerCase().replace(/\s+/g, "") === label.toLowerCase()
+    );
+    if (found && !used.has(found.code)) {
+      list.push(found);
+      used.add(found.code);
+    }
+  }
+  if (list.length === 0) {
+    return availableStructures.value.slice(0, 12);
+  }
+  return list;
+});
+
+const fetchStructureDict = async () => {
+  if (!token.value || isTokenExpired.value) return;
+  try {
+    const res: any = await apiFetchQuoteInfo(token.value);
+    const payload = res?.data?.data || res?.data;
+    const rawList = payload?.structures;
+    if (Array.isArray(rawList) && rawList.length > 0) {
+      const normalized: StructureOption[] = [];
+      const seen = new Set<string>();
+      for (const item of rawList) {
+        const code = String(item?.structureCode || item?.code || "").trim();
+        const name = String(item?.structureName || item?.name || code).trim();
+        if (code && !seen.has(code)) {
+          seen.add(code);
+          normalized.push({ code, name });
+        }
+      }
+      if (normalized.length > 0) {
+        availableStructures.value = normalized;
+        try {
+          localStorage.setItem(STORAGE_STRUCTURES_KEY, JSON.stringify(normalized));
+        } catch {
+          // ignore storage quota errors
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("Failed to fetch Adentrd structure dict:", err);
+  }
+};
 
 const removeSecurity = (code: string) => {
   formData.securities = formData.securities.filter(s => s.securityCode !== code);
@@ -363,6 +486,9 @@ const handleInputSearch = () => {
 const handleDocumentClick = (e: MouseEvent) => {
   if (searchBoxRef.value && !searchBoxRef.value.contains(e.target as Node)) {
     showDropdown.value = false;
+  }
+  if (structureBoxRef.value && !structureBoxRef.value.contains(e.target as Node)) {
+    showStructureDropdown.value = false;
   }
 };
 
@@ -457,6 +583,7 @@ onMounted(() => {
   loadCaptcha();
   if (token.value) {
     fetchHistory();
+    fetchStructureDict();
   }
   startAutoRefresh();
 });
@@ -859,7 +986,7 @@ const getGroupedInquiryItems = (inquiryItems: any[]) => {
             <AstinLogo :size="24" />
             <div data-tauri-drag-region class="flex items-center gap-2">
               <h1 data-tauri-drag-region class="text-sm font-bold tracking-[0.12em] text-zinc-100">ASTIN</h1>
-              <span data-tauri-drag-region class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800 font-mono">v1.1.0</span>
+              <span data-tauri-drag-region class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800 font-mono">v1.2.0</span>
             </div>
           </div>
 
@@ -1231,21 +1358,98 @@ const getGroupedInquiryItems = (inquiryItems: any[]) => {
                       </div>
                     </div>
 
-                    <!-- 询价结构 (平铺) -->
-                    <div class="space-y-2">
-                      <label class="text-xs font-medium text-zinc-400 block">询价结构</label>
-                      <div class="flex flex-wrap gap-2">
-                        <button 
-                          v-for="opt in structureRows.flat()"
-                          :key="opt"
+                    <!-- 询价结构 (支持检索下拉多选 + 常用标签一键点选) -->
+                    <div class="space-y-2.5">
+                      <div class="flex items-center justify-between">
+                        <label class="text-xs font-medium text-zinc-400">询价结构</label>
+                        <span class="text-[11px] font-mono text-zinc-500 tabular-nums">
+                          已选 {{ formData.structures.length }} / 共 {{ availableStructures.length }} 种
+                        </span>
+                      </div>
+
+                      <!-- Searchable Multi-Select Box -->
+                      <div ref="structureBoxRef" class="relative">
+                        <div
+                          @click="showStructureDropdown = true"
+                          class="min-h-[38px] w-full bg-[#09090b] border rounded-md px-2.5 py-1.5 flex flex-wrap items-center gap-1.5 cursor-text transition-colors"
+                          :class="showStructureDropdown ? 'border-zinc-500' : 'border-zinc-800 hover:border-zinc-700'"
+                        >
+                          <span
+                            v-for="code in formData.structures"
+                            :key="code"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-xs font-mono text-zinc-100"
+                          >
+                            <span>{{ getStructureDisplayName(code) }}</span>
+                            <button
+                              type="button"
+                              @click.stop="toggleSelection(formData.structures, code)"
+                              class="text-zinc-400 hover:text-red-400 transition-colors"
+                            >
+                              <X class="w-3 h-3" />
+                            </button>
+                          </span>
+                          <input
+                            v-model="structureQuery"
+                            @focus="showStructureDropdown = true"
+                            @input="showStructureDropdown = true"
+                            type="text"
+                            placeholder="搜索或选择结构（如 100%call / 9070 / DOC）..."
+                            class="flex-1 min-w-[140px] bg-transparent border-none outline-none text-xs text-zinc-200 placeholder:text-zinc-600 py-0.5"
+                          />
+                        </div>
+
+                        <!-- Searchable Dropdown List -->
+                        <Transition name="dropdown-pop">
+                          <div
+                            v-if="showStructureDropdown"
+                            class="absolute z-30 left-0 right-0 top-full mt-1 bg-[#111113] border border-zinc-700 rounded-md shadow-xl max-h-64 overflow-y-auto custom-scrollbar py-1"
+                          >
+                            <div
+                              v-if="filteredStructures.length === 0"
+                              class="px-3 py-4 text-center text-xs text-zinc-500"
+                            >
+                              未找到匹配的结构
+                            </div>
+                            <button
+                              v-for="opt in filteredStructures"
+                              :key="opt.code"
+                              type="button"
+                              @click.stop="toggleSelection(formData.structures, opt.code)"
+                              class="w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 hover:bg-zinc-800/80 transition-colors"
+                              :class="formData.structures.includes(opt.code) ? 'bg-zinc-900 text-zinc-100' : 'text-zinc-300'"
+                            >
+                              <div class="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  class="w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 transition-colors"
+                                  :class="
+                                    formData.structures.includes(opt.code)
+                                      ? 'bg-zinc-100 border-zinc-100 text-zinc-950'
+                                      : 'border-zinc-600 bg-transparent'
+                                  "
+                                >
+                                  <Check v-if="formData.structures.includes(opt.code)" class="w-2.5 h-2.5" />
+                                </span>
+                                <span class="font-mono truncate">{{ opt.name }}</span>
+                              </div>
+                              <span class="text-[10px] font-mono text-zinc-500 shrink-0">{{ opt.code }}</span>
+                            </button>
+                          </div>
+                        </Transition>
+                      </div>
+
+                      <!-- Quick-Select Common Structure Tags -->
+                      <div class="flex flex-wrap gap-1.5">
+                        <button
+                          v-for="opt in quickStructureOptions"
+                          :key="opt.code"
                           type="button"
-                          @click="toggleSelection(formData.structures, opt)"
-                          :class="formData.structures.includes(opt)
+                          @click="toggleSelection(formData.structures, opt.code)"
+                          :class="formData.structures.includes(opt.code)
                             ? 'bg-zinc-100 text-zinc-950 border-zinc-100 font-semibold'
                             : 'bg-[#09090b] text-zinc-400 border-zinc-800 hover:border-zinc-600 hover:text-zinc-200'"
-                          class="px-3.5 py-2 rounded-md border text-xs font-mono transition-colors"
+                          class="px-3 py-1.5 rounded-md border text-xs font-mono transition-colors"
                         >
-                          {{ opt }}
+                          {{ opt.name }}
                         </button>
                       </div>
                     </div>
@@ -1575,6 +1779,7 @@ const getGroupedInquiryItems = (inquiryItems: any[]) => {
                               :etf-limit-override="etfLimitOverrides[getRowId(item, index)] ?? null"
                               :ref-price="getPriceInfo(item, getRowId(item, index)).refPrice"
                               :current-price="getPriceInfo(item, getRowId(item, index)).currentPrice"
+                              @update:t-one-enabled="(val) => { tOneEnabled[getRowId(item, index)] = val }"
                             />
                           </div>
                         </div>

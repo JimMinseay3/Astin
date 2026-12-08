@@ -46,11 +46,12 @@ export function formatTenor(dateLimit: string): string {
 
 export function formatStructureCall(structureName: string): string {
   if (!structureName) return "";
-  const num = structureName.replace(/[^0-9.]/g, "");
-  if (num) {
-    return `${num}% call`;
+  const trimmed = structureName.trim();
+  const simpleMatch = trimmed.match(/^(?:S)?(\d{2,3}(?:\.\d+)?)(?:%?\s*call)?$/i);
+  if (simpleMatch) {
+    return `${simpleMatch[1]}% call`;
   }
-  return structureName;
+  return trimmed;
 }
 
 export function formatQuoteDate(createTime?: string): string {

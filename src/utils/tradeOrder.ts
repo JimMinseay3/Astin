@@ -3,6 +3,7 @@ import {
   getBestQuoteItem,
 } from "./quoteSheetCanvas";
 import { formatFullSecurityCode } from "./securityCode";
+import { adjustToNextTradingDay, formatDateCompact } from "./cnTradingCalendar";
 
 export type TradeOrderDirection = "open" | "close";
 
@@ -72,21 +73,14 @@ export function calculateExpiryDate(startDateCompact: string, tenor: string): st
   }
   if (!Number.isFinite(amount) || amount <= 0) return "";
 
-  const formatYMD = (d: Date) => {
-    const yy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    return `${yy}${mm}${dd}`;
-  };
-
   if (unit === "D") {
-    const target = new Date(year, month - 1, day + amount);
-    return formatYMD(target);
+    const target = adjustToNextTradingDay(new Date(year, month - 1, day + amount));
+    return formatDateCompact(target);
   }
 
   if (unit === "W") {
-    const target = new Date(year, month - 1, day + amount * 7);
-    return formatYMD(target);
+    const target = adjustToNextTradingDay(new Date(year, month - 1, day + amount * 7));
+    return formatDateCompact(target);
   }
 
   if (unit === "M" || unit === "Y") {
@@ -96,8 +90,8 @@ export function calculateExpiryDate(startDateCompact: string, tenor: string): st
     const targetMonthIndex = ((rawMonthIndex % 12) + 12) % 12;
     const lastDayOfTargetMonth = new Date(targetYear, targetMonthIndex + 1, 0).getDate();
     const clampedDay = Math.min(day, lastDayOfTargetMonth);
-    const target = new Date(targetYear, targetMonthIndex, clampedDay);
-    return formatYMD(target);
+    const target = adjustToNextTradingDay(new Date(targetYear, targetMonthIndex, clampedDay));
+    return formatDateCompact(target);
   }
 
   return "";

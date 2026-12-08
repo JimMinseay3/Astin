@@ -1,6 +1,6 @@
 [package]
 name = "tauri-app"
-version = "1.1.0"
+version = "1.2.0"
 description = "ASTIN OTC Options Inquiry Desk"
 authors = ["you"]
 edition = "2021"

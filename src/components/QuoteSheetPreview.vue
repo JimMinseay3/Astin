@@ -19,6 +19,10 @@ const props = defineProps<{
   currentPrice?: number | null;
 }>();
 
+const emit = defineEmits<{
+  (e: "update:tOneEnabled", value: boolean): void;
+}>();
+
 const computedSheetData = computed(() =>
   buildQuoteSheetData(props.item, {
     markup: props.markup,
@@ -58,12 +62,40 @@ const syncFromSource = () => {
 
 // 当标的或全局加价变化时，自动同步最新数据
 watch(
-  computedSheetData,
+  () => [
+    props.item,
+    props.markup,
+    props.dividendAdjust,
+    props.etfLimitOverride,
+    props.refPrice,
+    props.currentPrice,
+  ],
   () => {
     syncFromSource();
   },
   { immediate: true, deep: true }
 );
+
+// 切换 T+1 / T+5 时，仅批量更新所有报价项的最快行权文案，保留用户其他手动编辑
+watch(
+  () => props.tOneEnabled,
+  (isTOne) => {
+    const targetText = isTOne ? "最快行权：T+1" : "最快行权：T+5";
+    for (const card of editForm.cards) {
+      card.exerciseText = targetText;
+    }
+  }
+);
+
+const setExerciseMode = (isTOne: boolean) => {
+  if (props.tOneEnabled !== isTOne) {
+    emit("update:tOneEnabled", isTOne);
+  }
+  const targetText = isTOne ? "最快行权：T+1" : "最快行权：T+5";
+  for (const card of editForm.cards) {
+    card.exerciseText = targetText;
+  }
+};
 
 const markDirty = () => {
   isDirty.value = true;
@@ -74,7 +106,7 @@ const addCard = () => {
     tenor: "1M",
     rateText: "0.00%",
     structureText: "100% call",
-    exerciseText: "最快行权：T+5",
+    exerciseText: props.tOneEnabled ? "最快行权：T+1" : "最快行权：T+5",
   });
   markDirty();
 };
@@ -134,6 +166,37 @@ const handleCopyImage = async () => {
         <span>报价单内容（可编辑，复制时生成图片）</span>
       </div>
       <div class="flex items-center gap-2">
+        <!-- Quick T+5 / T+1 Toggle -->
+        <div
+          class="flex items-center bg-[#09090b] p-0.5 rounded-md border border-zinc-800"
+          title="一键切换下方所有报价项的最快行权日"
+        >
+          <button
+            type="button"
+            @click.stop="setExerciseMode(false)"
+            class="px-2 py-0.5 rounded text-[11px] font-mono transition-colors"
+            :class="
+              !tOneEnabled
+                ? 'bg-zinc-100 text-zinc-950 font-semibold'
+                : 'text-zinc-400 hover:text-zinc-200'
+            "
+          >
+            T+5
+          </button>
+          <button
+            type="button"
+            @click.stop="setExerciseMode(true)"
+            class="px-2 py-0.5 rounded text-[11px] font-mono transition-colors"
+            :class="
+              tOneEnabled
+                ? 'bg-zinc-100 text-zinc-950 font-semibold'
+                : 'text-zinc-400 hover:text-zinc-200'
+            "
+          >
+            T+1
+          </button>
+        </div>
+
         <button
           v-if="isDirty"
           type="button"

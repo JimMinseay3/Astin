@@ -280,22 +280,65 @@ interface StructureOption {
   name: string;
 }
 
+const ALLOWED_STRUCTURE_LABELS = [
+  "100%call",
+  "103%call",
+  "105%call",
+  "95%call",
+  "110%call",
+  "120%call",
+  "80%call",
+  "90%call",
+  "70%call",
+  "8080",
+  "9090",
+  "9080",
+  "9070",
+  "90K/KO DOC(70%PR)",
+];
+
+const normalizeStructureKey = (label: string) =>
+  label.trim().toLowerCase().replace(/\s+/g, "");
+
 const DEFAULT_STRUCTURES: StructureOption[] = [
   { code: "S100", name: "100%call" },
   { code: "S103", name: "103%call" },
   { code: "S105", name: "105%call" },
+  { code: "S95", name: "95%call" },
   { code: "S110", name: "110%call" },
   { code: "S120", name: "120%call" },
-  { code: "S95", name: "95%call" },
-  { code: "S90", name: "90%call" },
   { code: "S80", name: "80%call" },
+  { code: "S90", name: "90%call" },
   { code: "S70", name: "70%call" },
   { code: "D8080", name: "8080" },
-  { code: "D8090", name: "8090" },
   { code: "D9090", name: "9090" },
   { code: "D9080", name: "9080" },
   { code: "D9070", name: "9070" },
+  { code: "DOC9070", name: "90K/KO DOC(70%PR)" },
 ];
+
+const filterAndOrderStructures = (source: StructureOption[]): StructureOption[] => {
+  const byKey = new Map<string, StructureOption>();
+  for (const item of source) {
+    if (!item || typeof item.code !== "string" || typeof item.name !== "string") continue;
+    const key = normalizeStructureKey(item.name);
+    if (key && !byKey.has(key)) {
+      byKey.set(key, { code: item.code.trim(), name: item.name.trim() });
+    }
+  }
+  const ordered: StructureOption[] = [];
+  for (const label of ALLOWED_STRUCTURE_LABELS) {
+    const key = normalizeStructureKey(label);
+    const matched = byKey.get(key);
+    if (matched) {
+      ordered.push(matched);
+    } else {
+      const fallback = DEFAULT_STRUCTURES.find((d) => normalizeStructureKey(d.name) === key);
+      if (fallback) ordered.push(fallback);
+    }
+  }
+  return ordered;
+};
 
 const loadCachedStructures = (): StructureOption[] => {
   try {
@@ -303,7 +346,7 @@ const loadCachedStructures = (): StructureOption[] => {
     if (!raw) return DEFAULT_STRUCTURES;
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed.filter((x) => x && typeof x.code === "string" && typeof x.name === "string");
+      return filterAndOrderStructures(parsed);
     }
   } catch {
     // fallback
@@ -336,40 +379,7 @@ const filteredStructures = computed(() => {
   );
 });
 
-const QUICK_STRUCTURE_LABELS = [
-  "100%call",
-  "103%call",
-  "105%call",
-  "110%call",
-  "95%call",
-  "90%call",
-  "80%call",
-  "8080",
-  "8090",
-  "9090",
-  "9080",
-  "9070",
-];
-
-const quickStructureOptions = computed<StructureOption[]>(() => {
-  const list: StructureOption[] = [];
-  const used = new Set<string>();
-  for (const label of QUICK_STRUCTURE_LABELS) {
-    const found = availableStructures.value.find(
-      (s) =>
-        s.name.toLowerCase() === label.toLowerCase() ||
-        s.name.toLowerCase().replace(/\s+/g, "") === label.toLowerCase()
-    );
-    if (found && !used.has(found.code)) {
-      list.push(found);
-      used.add(found.code);
-    }
-  }
-  if (list.length === 0) {
-    return availableStructures.value.slice(0, 12);
-  }
-  return list;
-});
+const quickStructureOptions = computed<StructureOption[]>(() => availableStructures.value);
 
 const fetchStructureDict = async () => {
   if (!token.value || isTokenExpired.value) return;
@@ -378,20 +388,19 @@ const fetchStructureDict = async () => {
     const payload = res?.data?.data || res?.data;
     const rawList = payload?.structures;
     if (Array.isArray(rawList) && rawList.length > 0) {
-      const normalized: StructureOption[] = [];
-      const seen = new Set<string>();
+      const parsed: StructureOption[] = [];
       for (const item of rawList) {
         const code = String(item?.structureCode || item?.code || "").trim();
         const name = String(item?.structureName || item?.name || code).trim();
-        if (code && !seen.has(code)) {
-          seen.add(code);
-          normalized.push({ code, name });
+        if (code && name) {
+          parsed.push({ code, name });
         }
       }
-      if (normalized.length > 0) {
-        availableStructures.value = normalized;
+      const filtered = filterAndOrderStructures(parsed);
+      if (filtered.length > 0) {
+        availableStructures.value = filtered;
         try {
-          localStorage.setItem(STORAGE_STRUCTURES_KEY, JSON.stringify(normalized));
+          localStorage.setItem(STORAGE_STRUCTURES_KEY, JSON.stringify(filtered));
         } catch {
           // ignore storage quota errors
         }
@@ -986,7 +995,7 @@ const getGroupedInquiryItems = (inquiryItems: any[]) => {
             <AstinLogo :size="24" />
             <div data-tauri-drag-region class="flex items-center gap-2">
               <h1 data-tauri-drag-region class="text-sm font-bold tracking-[0.12em] text-zinc-100">ASTIN</h1>
-              <span data-tauri-drag-region class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800 font-mono">v1.2.0</span>
+              <span data-tauri-drag-region class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800 font-mono">v1.2.1</span>
             </div>
           </div>
 

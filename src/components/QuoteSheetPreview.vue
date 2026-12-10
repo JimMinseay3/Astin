@@ -49,6 +49,23 @@ const editForm = reactive<{
 });
 
 const isDirty = ref(false);
+const isEditing = ref(false);
+const lastSyncedSignature = ref("");
+
+const recordKey = computed(() =>
+  String(props.item?.optInquiryBuyerId ?? props.item?.securityCode ?? "")
+);
+
+const sourceSignature = computed(() => {
+  const src = computedSheetData.value;
+  return JSON.stringify({
+    securityName: src.securityName,
+    fullCode: src.fullCode,
+    quoteDate: src.quoteDate,
+    cards: src.cards,
+    notes: src.notes,
+  });
+});
 
 const syncFromSource = () => {
   const src = computedSheetData.value;
@@ -58,22 +75,22 @@ const syncFromSource = () => {
   editForm.cards = src.cards.map((c) => ({ ...c }));
   editForm.notesText = src.notes.join("\n");
   isDirty.value = false;
+  lastSyncedSignature.value = sourceSignature.value;
 };
 
-// 当标的或全局加价变化时，自动同步最新数据
+// 仅在切换标的，或用户未处于编辑/未手动修改状态且源数据确实变化时才同步，避免 Auto Sync 覆盖用户输入
 watch(
-  () => [
-    props.item,
-    props.markup,
-    props.dividendAdjust,
-    props.etfLimitOverride,
-    props.refPrice,
-    props.currentPrice,
-  ],
-  () => {
-    syncFromSource();
+  [recordKey, sourceSignature],
+  ([newKey, newSig], [oldKey]) => {
+    if (newKey !== oldKey) {
+      syncFromSource();
+      return;
+    }
+    if (!isDirty.value && !isEditing.value && newSig !== lastSyncedSignature.value) {
+      syncFromSource();
+    }
   },
-  { immediate: true, deep: true }
+  { immediate: true }
 );
 
 // 切换 T+1 / T+5 时，仅批量更新所有报价项的最快行权文案，保留用户其他手动编辑
@@ -229,7 +246,11 @@ const handleCopyImage = async () => {
     </p>
 
     <!-- Editable Text-Form Quote Sheet -->
-    <div class="linear-panel rounded-lg p-4 space-y-4">
+    <div
+      class="linear-panel rounded-lg p-4 space-y-4"
+      @focusin="isEditing = true"
+      @focusout="isEditing = false"
+    >
       <!-- Editable Header Row -->
       <div class="grid grid-cols-12 gap-2.5 pb-3.5 border-b border-zinc-800">
         <div class="col-span-4 space-y-1">

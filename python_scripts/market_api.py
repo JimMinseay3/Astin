@@ -7,9 +7,12 @@ BJ_PREFIXES = ("43", "83", "87", "92")
 
 
 def to_tencent_symbol(code):
-    raw = (code or "").strip().upper().split(".")[0]
+    trimmed = (code or "").strip().upper()
+    raw = trimmed.split(".")[0]
     if not raw:
         return "", ""
+    if trimmed.endswith(".HK") or (len(raw) == 5 and raw.isdigit()):
+        return raw, f"hk{raw}"
     if raw.startswith(SZ_PREFIXES):
         return raw, f"sz{raw}"
     if raw.startswith(SH_PREFIXES):

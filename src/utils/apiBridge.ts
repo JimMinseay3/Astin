@@ -165,8 +165,10 @@ export async function apiCreateInquiry(payload: any, token: string): Promise<any
 }
 
 function toTencentSymbol(code: string): string {
-  const raw = (code || "").trim().toUpperCase().split(".")[0];
+  const trimmed = (code || "").trim().toUpperCase();
+  const raw = trimmed.split(".")[0];
   if (!raw) return "";
+  if (trimmed.endsWith(".HK") || /^\d{5}$/.test(raw)) return `hk${raw}`;
   if (/^(00|30|15|16|18)/.test(raw)) return `sz${raw}`;
   if (/^(43|83|87|92)/.test(raw)) return `bj${raw}`;
   return `sh${raw}`;

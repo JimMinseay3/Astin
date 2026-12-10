@@ -17,18 +17,23 @@ function normalizeThsCode(raw: string): string {
   // Strip common Excel text-quote prefixes like '600519 or ="600519"
   s = s.replace(/^['"=]+/, "").replace(/["']+$/, "").trim();
 
-  // Handle prefixes like SH600519 / SZ000001 / BJ430047 / SH.600519
-  const prefixMatch = s.match(/^(SH|SZ|BJ)\.?([0-9]{6}(?:IDX)?)$/);
+  // Handle prefixes like SH600519 / SZ000001 / BJ430047 / HK00700 / SH.600519
+  const prefixMatch = s.match(/^(SH|SZ|BJ|HK)\.?([0-9]{5,6}(?:IDX)?)$/);
   if (prefixMatch) {
     return `${prefixMatch[2]}.${prefixMatch[1]}`;
   }
 
+  // Handle 5-digit HK codes (e.g. 00285, 01810, 00700.HK)
+  if (/^\d{5}(?:\.HK)?$/.test(s)) {
+    return formatFullSecurityCode(s);
+  }
+
   // Handle pure numeric codes that lost leading zeros (e.g. Excel number 1 -> 000001)
-  if (/^\d{1,5}$/.test(s)) {
+  if (/^\d{1,4}$/.test(s)) {
     s = s.padStart(6, "0");
   }
 
-  // Must contain at least 6 digits (or 6 digits + IDX)
+  // Must contain 5-digit HK or 6-digit A-share (or 6 digits + IDX)
   if (!/^\d{6}(?:IDX)?(?:\.(?:SH|SZ|BJ))?$/.test(s)) {
     return "";
   }

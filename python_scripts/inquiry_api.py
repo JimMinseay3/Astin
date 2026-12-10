@@ -8,11 +8,14 @@ SZ_STOCK_PREFIXES = ("00", "30")
 
 
 def _resolve_security_exchange(code):
-    raw = (code or "").strip().upper().split(".")[0]
+    raw_full = (code or "").strip().upper()
+    raw = raw_full.split(".")[0]
+    if raw_full.endswith(".HK") or (len(raw) == 5 and raw.isdigit()):
+        return raw, "HK", "HK", "STOCK", False
     is_sh_idx = raw.endswith("IDX") and raw.startswith("000")
     is_sz_idx = raw.startswith("399")
     is_sz = (not is_sh_idx) and (is_sz_idx or raw.startswith(SZ_STOCK_PREFIXES) or raw.startswith(SZ_ETF_PREFIXES))
-    is_etf = raw.startswith(SH_ETF_PREFIXES) or raw.startswith(SZ_ETF_PREFIXES)
+    is_etf = len(raw) == 6 and (raw.startswith(SH_ETF_PREFIXES) or raw.startswith(SZ_ETF_PREFIXES))
     suffix = "SZ" if is_sz else "SH"
     exchange_code = f"{suffix}.QFII"
     security_type = "EU" if is_etf else "STOCK"

@@ -995,7 +995,7 @@ const getGroupedInquiryItems = (inquiryItems: any[]) => {
             <AstinLogo :size="24" />
             <div data-tauri-drag-region class="flex items-center gap-2">
               <h1 data-tauri-drag-region class="text-sm font-bold tracking-[0.12em] text-zinc-100">ASTIN</h1>
-              <span data-tauri-drag-region class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800 font-mono">v1.2.1</span>
+              <span data-tauri-drag-region class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800 font-mono">v1.2.2</span>
             </div>
           </div>
 

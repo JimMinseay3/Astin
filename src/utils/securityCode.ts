@@ -1,6 +1,6 @@
 import { getCachedEtfLimitTier } from "./marketLimitCache";
 
-export type ExchangeCode = "SH" | "SZ" | "BJ" | "";
+export type ExchangeCode = "SH" | "SZ" | "BJ" | "HK" | "";
 export type SecurityCategory = "ETF" | "STOCK" | "UNKNOWN";
 export type EtfLimitTier = 10 | 20;
 
@@ -99,6 +99,14 @@ function normalizeRawCode(code: string): string {
   return String(code).trim().toUpperCase().split(".")[0];
 }
 
+export function isHkStockCode(code: string): boolean {
+  const trimmed = String(code || "").trim().toUpperCase();
+  const raw = normalizeRawCode(trimmed);
+  if (trimmed.endsWith(".HK")) return true;
+  // 港股主板/创业板代码均为 5 位纯数字（如 00285、00700、01810、09988）
+  return /^\d{5}$/.test(raw);
+}
+
 export function isShIndexCode(code: string): boolean {
   const raw = normalizeRawCode(code);
   // 上证/中证指数代码常以 000xxxIDX 形式出现（如 000016IDX 上证50、000300IDX 沪深300、000905IDX 中证500、000852IDX 中证1000）
@@ -112,12 +120,14 @@ export function isSzIndexCode(code: string): boolean {
 
 export function isShEtfCode(code: string): boolean {
   const raw = normalizeRawCode(code);
-  return SH_ETF_PREFIXES.some((p) => raw.startsWith(p));
+  if (isHkStockCode(code)) return false;
+  return /^\d{6}$/.test(raw) && SH_ETF_PREFIXES.some((p) => raw.startsWith(p));
 }
 
 export function isSzEtfCode(code: string): boolean {
   const raw = normalizeRawCode(code);
-  return SZ_ETF_PREFIXES.some((p) => raw.startsWith(p));
+  if (isHkStockCode(code)) return false;
+  return /^\d{6}$/.test(raw) && SZ_ETF_PREFIXES.some((p) => raw.startsWith(p));
 }
 
 export function isEtfCode(code: string): boolean {
@@ -159,6 +169,9 @@ export function getExchangeCode(code: string): ExchangeCode {
   const trimmed = String(code).trim().toUpperCase();
   const raw = normalizeRawCode(trimmed);
 
+  // 优先识别 5 位港股代码（如 00285 / 01810），避免 00 开头被误判为 .SZ
+  if (isHkStockCode(trimmed)) return "HK";
+
   // 优先纠正 000xxxIDX（上证50/沪深300/中证500/中证1000等）强制归属 SH，即使上游错带 .SZ
   if (isShIndexCode(raw)) return "SH";
   if (isSzIndexCode(raw)) return "SZ";
@@ -188,9 +201,10 @@ export function formatFullSecurityCode(code: string): string {
   if (!code) return "";
   const trimmed = String(code).trim().toUpperCase();
   const raw = normalizeRawCode(trimmed);
+  if (isHkStockCode(trimmed)) return `${raw}.HK`;
   if (isShIndexCode(raw)) return `${raw}.SH`;
   if (isSzIndexCode(raw)) return `${raw}.SZ`;
-  if (/\.(SH|SZ|BJ)$/.test(trimmed)) return trimmed;
+  if (/\.(SH|SZ|BJ|HK)$/.test(trimmed)) return trimmed;
   const suffix = getExchangeSuffix(trimmed);
   return suffix ? `${trimmed}${suffix}` : trimmed;
 }
@@ -334,7 +348,10 @@ export function getSecurityMarketInfo(
   let marketLabel = "";
   let etfLimitTier: EtfLimitTier | null = null;
 
-  if (isShEtfCode(rawCode)) {
+  if (isHkStockCode(code)) {
+    category = "STOCK";
+    marketLabel = "港股";
+  } else if (isShEtfCode(rawCode)) {
     category = "ETF";
     marketLabel = "沪基";
     etfLimitTier = etfLimitOverride ?? detectEtfLimitTier(rawCode, name) ?? 10;

@@ -24,11 +24,13 @@ import {
   Sparkles,
   FileCheck2,
   Sun,
-  Moon
+  Moon,
+  ImagePlus
 } from "lucide-vue-next";
 import QuoteSheetPreview from "./components/QuoteSheetPreview.vue";
 import ExportDailyModal from "./components/ExportDailyModal.vue";
 import TradeOrderModal from "./components/TradeOrderModal.vue";
+import AfterHoursQuoteBuilder from "./components/AfterHoursQuoteBuilder.vue";
 import ToastContainer from "./components/ToastContainer.vue";
 import AstinLogo from "./components/AstinLogo.vue";
 import WindowControls from "./components/WindowControls.vue";
@@ -995,7 +997,7 @@ const getGroupedInquiryItems = (inquiryItems: any[]) => {
             <AstinLogo :size="24" />
             <div data-tauri-drag-region class="flex items-center gap-2">
               <h1 data-tauri-drag-region class="text-sm font-bold tracking-[0.12em] text-zinc-100">ASTIN</h1>
-              <span data-tauri-drag-region class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800 font-mono">v1.2.2</span>
+              <span data-tauri-drag-region class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800 font-mono">v1.3.0</span>
             </div>
           </div>
 
@@ -1028,6 +1030,16 @@ const getGroupedInquiryItems = (inquiryItems: any[]) => {
               >
                 {{ history.length }}
               </span>
+            </button>
+            <button
+              @click="currentTab = 'afterHours'"
+              :class="currentTab === 'afterHours'
+                ? 'bg-zinc-800 text-zinc-100 border-zinc-700'
+                : 'text-zinc-400 border-transparent hover:text-zinc-200 hover:bg-zinc-900'"
+              class="flex items-center gap-2 px-3 py-1.5 rounded-md border text-xs font-medium whitespace-nowrap transition-colors"
+            >
+              <ImagePlus class="w-3.5 h-3.5" />
+              <span>盘后报价图</span>
             </button>
           </nav>
         </div>
@@ -1201,7 +1213,7 @@ const getGroupedInquiryItems = (inquiryItems: any[]) => {
           </div>
 
           <!-- Inquiry Tab -->
-          <div v-else key="inquiry" class="space-y-6">
+          <div v-else-if="currentTab === 'inquiry'" key="inquiry" class="space-y-6">
           <section class="w-full">
             <div class="linear-panel rounded-lg p-6">
               <div class="space-y-6">
@@ -1822,6 +1834,15 @@ const getGroupedInquiryItems = (inquiryItems: any[]) => {
             </div>
           </section>
         </div>
+
+          <!-- After-Hours Quote Sheet Builder Tab -->
+          <div v-else-if="currentTab === 'afterHours'" key="afterHours">
+            <AfterHoursQuoteBuilder
+              :history-records="history"
+              :token="token"
+              :global-markup="getMarkup()"
+            />
+          </div>
         </Transition>
       </div>
     </main>
